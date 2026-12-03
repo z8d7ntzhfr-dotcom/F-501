@@ -10,6 +10,7 @@ BINDIR       := $(TOOLCHAIN)/bin/linux
 CC           := clang++
 LD           := ld.lld
 CREATE_FSELF := $(BINDIR)/create-fself
+CREATE_GP4   := $(BINDIR)/create-gp4
 PKG_TOOL     := $(BINDIR)/PkgTool.Core
 
 CFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables \
@@ -50,33 +51,16 @@ pkg: $(INTDIR)/eboot.bin
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo PARENTAL_LEVEL --type Integer --maxsize 4 --value 1
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo SYSTEM_VER --type Integer --maxsize 4 --value 0
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo TITLE --type Utf8 --maxsize 128 --value "F-501 Mod Hub"
-	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo TITLE_ID --type Utf8 --maxsize 12 --value "$(TITLE_ID)"
+	$(PKG_TOOL) sfo_setentry $(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo TITLE_ID --type Utf8 --maxsize 12 --value "$(TITLE_ID)"
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo VERSION --type Utf8 --maxsize 8 --value "02.05"
 	cp $(INTDIR)/eboot.bin $(PKGDIR)/eboot.bin
 	@RS=$$(find $(TOOLCHAIN) -name right.sprx 2>/dev/null | head -n 1); \
 	if [ -n "$$RS" ]; then mkdir -p $(PKGDIR)/sce_sys/about; cp "$$RS" $(PKGDIR)/sce_sys/about/right.sprx; fi
 	cd $(PKGDIR) && \
-	{ \
-		echo '<?xml version="1.0" encoding="utf-8"?>'; \
-		echo '<psproject fmt="gp4" version="1000">'; \
-		echo '  <volume>'; \
-		echo '    <volume_type>pkg_ps4_app</volume_type>'; \
-		echo '    <volume_id>IV0000-F50100205_00-F501MODHUB000205</volume_id>'; \
-		echo '    <package_size>0</package_size>'; \
-		echo '    <chunks />'; \
-		echo '  </volume>'; \
-		echo '  <files img_no="0">'; \
-		for f in $$(find eboot.bin sce_sys assets presets -type f 2>/dev/null | sort); do \
-			echo "    <file orig_path=\"$$f\" targ_path=\"$$f\" />"; \
-		done; \
-		echo '  </files>'; \
-		echo '  <rootdir>'; \
-		echo '    <dir targ_name="sce_sys" />'; \
-		echo '    <dir targ_name="assets" />'; \
-		echo '    <dir targ_name="presets" />'; \
-		echo '  </rootdir>'; \
-		echo '</psproject>'; \
-	} > pkg.gp4 && \
+	FILES=$$(find eboot.bin sce_sys assets presets -type f 2>/dev/null | sort | tr '\n' ' ') && \
+	$(CREATE_GP4) -out pkg.gp4 -content-id $(CONTENT_ID) -files "$$FILES" && \
+	python3 -c 'import os, xml.etree.ElementTree as ET; t=ET.parse("pkg.gp4"); r=t.getroot(); rd=r.find("rootdir"); existing={d.attrib.get("targ_name") for d in rd.findall("dir")}; [ET.SubElement(rd,"dir",{"targ_name":d}) for d in ["sce_sys","assets","presets"] if d not in existing]; t.write("pkg.gp4",encoding="utf-8",xml_declaration=True)' && \
+	cat pkg.gp4 && \
 	$(PKG_TOOL) pkg_build pkg.gp4 .
 
 clean:
