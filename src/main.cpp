@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <cstdint>
 #include <exception>
 #include <filesystem>
 #include "converter.hpp"
@@ -55,19 +56,26 @@ static void DrawText(SDL_Renderer* r, const BitmapFont& font, const std::string&
     }
 }
 
-// ---- Direct PS4 pad input (fallback when SDL does not report the controller) ----
+// ---- Direct PS4 pad input ----
 extern "C" {
-int sceUserServiceInitialize(const void* params);
-int sceUserServiceGetInitialUser(int* userId);
+struct OrbisUserServiceInitializeParams {
+    int32_t priority;
+};
+int sceUserServiceInitialize(const OrbisUserServiceInitializeParams* params);
+int sceUserServiceGetInitialUser(int32_t* userId);
 int scePadInit(void);
-int scePadOpen(int userId, int type, int index, const void* param);
-int scePadReadState(int handle, void* data);
+int scePadOpen(int32_t userId, int32_t type, int32_t index, const void* param);
+int scePadReadState(int32_t handle, void* data);
 }
 
 struct PadState {
-    int handle = -1;
-    unsigned int prev = 0;
-    unsigned int cur = 0;
+    int32_t handle = -1;
+    int32_t userId = -1;
+    int lastReadRc = 0;
+    uint32_t prev = 0;
+    uint32_t cur = 0;
+    uint32_t raw0 = 0;
+    uint32_t raw8 = 0;
     Uint32 nextRepeat[4] = { 0, 0, 0, 0 };
 };
 
@@ -84,30 +92,41 @@ static void PushPadButton(Uint8 button) {
 }
 
 static void PollScePad(PadState& ps) {
+    if (ps.handle < 0 && ps.userId >= 0) {
+        ps.handle = scePadOpen(ps.userId, 0, 0, nullptr);
+    }
     if (ps.handle < 0) return;
-    alignas(16) unsigned char buf[512];
+
+    alignas(16) uint8_t buf[512];
     memset(buf, 0, sizeof(buf));
-    if (scePadReadState(ps.handle, buf) < 0) return;
-    unsigned int cur = 0;
-    memcpy(&cur, buf, 4);                       // OrbisPadData starts with the 32-bit button mask
-    unsigned int pressed = cur & ~ps.prev;
+    ps.lastReadRc = scePadReadState(ps.handle, buf);
+    if (ps.lastReadRc < 0) return;
+
+    uint32_t v0 = 0, v8 = 0;
+    memcpy(&v0, buf + 0, sizeof(uint32_t));
+    memcpy(&v8, buf + 8, sizeof(uint32_t));
+    ps.raw0 = v0;
+    ps.raw8 = v8;
+
+    uint32_t cur = (v0 & 0xFFFFu) ? v0 : v8;
+    uint32_t pressed = cur & ~ps.prev;
     const Uint32 now = SDL_GetTicks();
 
     // D-Pad with auto-repeat: UP 0x10, RIGHT 0x20, DOWN 0x40, LEFT 0x80
-    const unsigned int dbit[4] = { 0x10, 0x20, 0x40, 0x80 };
+    const uint32_t dbit[4] = { 0x10u, 0x20u, 0x40u, 0x80u };
     const Uint8 dbtn[4] = { SDL_CONTROLLER_BUTTON_DPAD_UP, SDL_CONTROLLER_BUTTON_DPAD_RIGHT,
                             SDL_CONTROLLER_BUTTON_DPAD_DOWN, SDL_CONTROLLER_BUTTON_DPAD_LEFT };
     for (int i = 0; i < 4; ++i) {
         if (pressed & dbit[i]) { PushPadButton(dbtn[i]); ps.nextRepeat[i] = now + 400; }
-        else if ((cur & dbit[i]) && now >= ps.nextRepeat[i]) { PushPadButton(dbtn[i]); ps.nextRepeat[i] = now + 120; }
+        else if ((cur & dbit[i]) && ps.nextRepeat[i] > 0 && now >= ps.nextRepeat[i]) { PushPadButton(dbtn[i]); ps.nextRepeat[i] = now + 120; }
     }
     // L1 0x400, R1 0x800, TRIANGLE 0x1000, CIRCLE 0x2000, CROSS 0x4000, SQUARE 0x8000
-    if (pressed & 0x0400) PushPadButton(SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
-    if (pressed & 0x0800) PushPadButton(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
-    if (pressed & 0x1000) PushPadButton(SDL_CONTROLLER_BUTTON_Y);
-    if (pressed & 0x2000) PushPadButton(SDL_CONTROLLER_BUTTON_B);
-    if (pressed & 0x4000) PushPadButton(SDL_CONTROLLER_BUTTON_A);
-    if (pressed & 0x8000) PushPadButton(SDL_CONTROLLER_BUTTON_X);
+    if (pressed & 0x0400u) PushPadButton(SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
+    if (pressed & 0x0800u) PushPadButton(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
+    if (pressed & 0x1000u) PushPadButton(SDL_CONTROLLER_BUTTON_Y);
+    if (pressed & 0x2000u) PushPadButton(SDL_CONTROLLER_BUTTON_B);
+    if (pressed & 0x4000u) PushPadButton(SDL_CONTROLLER_BUTTON_A);
+    if (pressed & 0x8000u) PushPadButton(SDL_CONTROLLER_BUTTON_X);
 
     ps.prev = cur;
     ps.cur = cur;
@@ -129,10 +148,28 @@ static void Log(const char* fmt, ...) {
 }
 
 int main(int argc, char* argv[]) {
+    (void)argc;
+    (void)argv;
     std::error_code ec;
     std::filesystem::create_directories("/data/F-501", ec);
     Log("=== F-501 boot v2.0.5 ===");
     std::set_terminate([]() { Log("FATAL: uncaught C++ exception (std::terminate)"); std::abort(); });
+
+    PadState pad;
+    int rcU = -1, rcG = -1, rcI = -1;
+    {
+        OrbisUserServiceInitializeParams uparams{ 700 };
+        rcU = sceUserServiceInitialize(&uparams);
+        rcG = sceUserServiceGetInitialUser(&pad.userId);
+        rcI = scePadInit();
+        if (rcG >= 0) {
+            pad.handle = scePadOpen(pad.userId, 0, 0, nullptr);
+        }
+        if (pad.handle < 0) pad.handle = scePadOpen(1, 0, 0, nullptr);
+        if (pad.handle < 0) pad.handle = scePadOpen(0x10000000, 0, 0, nullptr);
+        Log("pad: uInit=0x%X getU=0x%X uid=0x%X pInit=0x%X padHandle=%d",
+            rcU, rcG, pad.userId, rcI, pad.handle);
+    }
 
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) < 0) {
         Log("SDL_Init failed: %s", SDL_GetError());
@@ -172,18 +209,6 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    PadState pad;
-    bool sdlPadWorks = false;
-    {
-        int rcU = sceUserServiceInitialize(nullptr);
-        int userId = 0;
-        int rcG = sceUserServiceGetInitialUser(&userId);
-        int rcI = scePadInit();
-        pad.handle = scePadOpen(userId, 0, 0, nullptr);
-        Log("pad: sdlController=%p userSvcInit=%d getUser=%d user=%d padInit=%d padHandle=%d",
-            (void*)controller, rcU, rcG, userId, rcI, pad.handle);
-    }
-
     Log("creating engine");
     ModConverterEngine engine;
     Log("engine ok");
@@ -214,10 +239,9 @@ int main(int argc, char* argv[]) {
     SDL_Event e;
 
     while (running) {
-        if (!sdlPadWorks) PollScePad(pad);
+        PollScePad(pad);
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_QUIT) running = false;
-            if (e.type == SDL_CONTROLLERBUTTONDOWN && (Uint32)e.cbutton.which != PAD_SYNTHETIC) sdlPadWorks = true;
 
             if (e.type == SDL_CONTROLLERBUTTONDOWN) {
                 switch (e.cbutton.button) {
@@ -241,44 +265,44 @@ int main(int argc, char* argv[]) {
                     case SDL_CONTROLLER_BUTTON_DPAD_UP:
                         if (activeTab == 0) {
                             if (focusCol == 0 && !presetCategories.empty()) {
-                                selectedCatIdx = (selectedCatIdx - 1 + presetCategories.size()) % presetCategories.size();
+                                selectedCatIdx = (selectedCatIdx - 1 + (int)presetCategories.size()) % (int)presetCategories.size();
                                 currentPresets = engine.GetPresetsForCategory(presetCategories[selectedCatIdx]);
                                 selectedPresetIdx = 0;
                             } else if (focusCol == 1 && !currentPresets.empty()) {
-                                selectedPresetIdx = (selectedPresetIdx - 1 + currentPresets.size()) % currentPresets.size();
+                                selectedPresetIdx = (selectedPresetIdx - 1 + (int)currentPresets.size()) % (int)currentPresets.size();
                             }
                         } else if (activeTab == 1) {
                             if (focusCol == 0 && !incomingMods.empty())
-                                selectedModIdx = (selectedModIdx - 1 + incomingMods.size()) % incomingMods.size();
+                                selectedModIdx = (selectedModIdx - 1 + (int)incomingMods.size()) % (int)incomingMods.size();
                             else if (focusCol == 1 && !games.empty())
-                                selectedGameIdx = (selectedGameIdx - 1 + games.size()) % games.size();
+                                selectedGameIdx = (selectedGameIdx - 1 + (int)games.size()) % (int)games.size();
                         } else if (!installedMods.empty()) {
-                            selectedInstIdx = (selectedInstIdx - 1 + installedMods.size()) % installedMods.size();
+                            selectedInstIdx = (selectedInstIdx - 1 + (int)installedMods.size()) % (int)installedMods.size();
                         }
                         break;
 
                     case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
                         if (activeTab == 0) {
                             if (focusCol == 0 && !presetCategories.empty()) {
-                                selectedCatIdx = (selectedCatIdx + 1) % presetCategories.size();
+                                selectedCatIdx = (selectedCatIdx + 1) % (int)presetCategories.size();
                                 currentPresets = engine.GetPresetsForCategory(presetCategories[selectedCatIdx]);
                                 selectedPresetIdx = 0;
                             } else if (focusCol == 1 && !currentPresets.empty()) {
-                                selectedPresetIdx = (selectedPresetIdx + 1) % currentPresets.size();
+                                selectedPresetIdx = (selectedPresetIdx + 1) % (int)currentPresets.size();
                             }
                         } else if (activeTab == 1) {
                             if (focusCol == 0 && !incomingMods.empty())
-                                selectedModIdx = (selectedModIdx + 1) % incomingMods.size();
+                                selectedModIdx = (selectedModIdx + 1) % (int)incomingMods.size();
                             else if (focusCol == 1 && !games.empty())
-                                selectedGameIdx = (selectedGameIdx + 1) % games.size();
+                                selectedGameIdx = (selectedGameIdx + 1) % (int)games.size();
                         } else if (!installedMods.empty()) {
-                            selectedInstIdx = (selectedInstIdx + 1) % installedMods.size();
+                            selectedInstIdx = (selectedInstIdx + 1) % (int)installedMods.size();
                         }
                         break;
 
                     case SDL_CONTROLLER_BUTTON_X:
                         if (activeTab == 1) {
-                            currentSourceIdx = (currentSourceIdx + 1) % sourcePaths.size();
+                            currentSourceIdx = (currentSourceIdx + 1) % (int)sourcePaths.size();
                             incomingMods = engine.ScanIncomingMods(sourcePaths[currentSourceIdx]);
                             selectedModIdx = 0;
                             statusBanner = "Scanning: " + sourcePaths[currentSourceIdx] +
@@ -405,9 +429,10 @@ int main(int argc, char* argv[]) {
         DrawRect(renderer, 0, 985, 1920, 95, { 20, 26, 42, 255 });
         DrawText(renderer, fontBody, statusBanner, 60, 1015, { 255, 230, 120, 255 });
         {
-            char dbg[96];
-            snprintf(dbg, sizeof(dbg), "pad: %s  btn=0x%05X", sdlPadWorks ? "SDL" : (pad.handle >= 0 ? "scePad" : "NONE"), pad.cur);
-            DrawText(renderer, fontSmall, dbg, 1500, 34, { 160, 255, 160, 255 });
+            char dbg[160];
+            snprintf(dbg, sizeof(dbg), "h=%d rc=%d cur=0x%04X r0=0x%04X r8=0x%04X",
+                     pad.handle, pad.lastReadRc, pad.cur, pad.raw0 & 0xFFFFu, pad.raw8 & 0xFFFFu);
+            DrawText(renderer, fontSmall, dbg, 1340, 34, { 160, 255, 160, 255 });
         }
 
         SDL_RenderPresent(renderer);
