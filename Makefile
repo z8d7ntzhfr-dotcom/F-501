@@ -60,7 +60,7 @@ pkg: $(INTDIR)/eboot.bin
 	FILES=$$(find eboot.bin sce_sys assets presets -type f 2>/dev/null | sort | tr '\n' ' ') && \
 	echo "gp4 files: $$FILES" && \
 	$(CREATE_GP4) -out pkg.gp4 -content-id $(CONTENT_ID) -files "$$FILES" && \
-	if ! grep -q 'targ_name="sce_sys"' pkg.gp4; then sed -i 's|</rootdir>|  <dir targ_name="sce_sys" />\n</rootdir>|' pkg.gp4; fi && \
+	python3 -c 'import xml.etree.ElementTree as ET; tree=ET.parse("pkg.gp4"); root=tree.getroot(); rd=root.find("rootdir"); dirs={d.attrib.get("targ_name"):d for d in rd.findall("dir")}; sce=dirs.get("sce_sys") or ET.SubElement(rd,"dir",{"targ_name":"sce_sys"}); [rd.remove(f) for f in list(rd.findall("file")) if f.attrib.get("targ_path","").startswith("sce_sys/")]; [sce.append(ET.Element("file",{"orig_path":p,"targ_path":p.split("sce_sys/",1)[1]})) for p in ["sce_sys/param.sfo","sce_sys/icon0.png","sce_sys/about/right.sprx"] if __import__("os").path.exists(p) and not any(x.attrib.get("orig_path")==p for x in sce.findall("file"))]; tree.write("pkg.gp4",encoding="utf-8",xml_declaration=True)' && \
 	$(PKG_TOOL) pkg_build pkg.gp4 .
 
 clean:
