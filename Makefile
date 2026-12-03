@@ -60,7 +60,7 @@ pkg: $(INTDIR)/eboot.bin
 	echo "gp4 files: $$FILES" && \
 	$(CREATE_GP4) -out pkg.gp4 -content-id $(CONTENT_ID) -files "$$FILES" && \
 	sed -i 's|</rootdir>|  <dir targ_name="presets" />\n</rootdir>|' pkg.gp4 && \
-	$(PKG_TOOL) pkg_build pkg.gp4 $(PKGDIR)
+	$(PKG_TOOL) pkg_build pkg.gp4 .
 
 clean:
 	rm -rf $(INTDIR) $(PKGDIR)/eboot.bin $(PKGDIR)/pkg.gp4 $(PKGDIR)/*.pkg
