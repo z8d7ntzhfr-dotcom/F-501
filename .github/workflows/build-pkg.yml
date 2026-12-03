@@ -48,6 +48,36 @@ jobs:
           cp /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf pkg/assets/font.ttf
           python3 -c "from PIL import Image, ImageDraw; img = Image.new('RGB', (512, 512), (16, 22, 38)); d = ImageDraw.Draw(img); d.rectangle([32, 32, 480, 480], outline=(0, 190, 255), width=10); d.rectangle([90, 90, 422, 422], outline=(0, 230, 150), width=4); img.save('pkg/sce_sys/icon0.png')"
 
+      - name: Generate font header
+        run: |
+          mkdir -p src
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw, ImageFont
+          import math
+          FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+          SIZE, FIRST, COUNT, COLS = 32, 32, 95, 19
+          f = ImageFont.truetype(FONT, SIZE)
+          asc, desc = f.getmetrics()
+          adv = [int(math.ceil(f.getlength(chr(FIRST + i)))) for i in range(COUNT)]
+          cw, ch = max(adv) + 4, asc + desc + 2
+          rows = (COUNT + COLS - 1) // COLS
+          img = Image.new("L", (COLS * cw, rows * ch), 0)
+          d = ImageDraw.Draw(img)
+          for i in range(COUNT):
+              d.text(((i % COLS) * cw + 2, (i // COLS) * ch + 1), chr(FIRST + i), font=f, fill=255)
+          data = list(img.tobytes())
+          out = ["#pragma once",
+                 "static const int FA_SIZE=%d, FA_FIRST=%d, FA_COUNT=%d, FA_COLS=%d;" % (SIZE, FIRST, COUNT, COLS),
+                 "static const int FA_CELL_W=%d, FA_CELL_H=%d, FA_W=%d, FA_H=%d;" % (cw, ch, COLS * cw, rows * ch),
+                 "static const unsigned char FA_ADV[FA_COUNT]={" + ",".join(map(str, adv)) + "};",
+                 "static const unsigned char FA_DATA[FA_W*FA_H]={"]
+          for i in range(0, len(data), 40):
+              out.append(",".join(map(str, data[i:i+40])) + ",")
+          out.append("};")
+          open("src/font_atlas.h", "w").write("\n".join(out) + "\n")
+          print("font_atlas.h generated", cw, ch, len(data))
+          PY
+
       - name: Compile eboot.bin
         run: |
           make clean
