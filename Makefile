@@ -60,6 +60,7 @@ pkg: $(INTDIR)/eboot.bin
 	FILES=$$(find eboot.bin sce_sys assets presets -type f 2>/dev/null | sort | tr '\n' ' ') && \
 	echo "gp4 files: $$FILES" && \
 	$(CREATE_GP4) -out pkg.gp4 -content-id $(CONTENT_ID) -files "$$FILES" && \
+	if ! grep -q 'targ_name="sce_sys"' pkg.gp4; then sed -i 's|</rootdir>|  <dir targ_name="sce_sys" />\n</rootdir>|' pkg.gp4; fi && \
 	$(PKG_TOOL) pkg_build pkg.gp4 .
 
 clean:
