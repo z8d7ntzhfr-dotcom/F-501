@@ -16,12 +16,13 @@ PKG_TOOL    := $(BINDIR)/PkgTool.Core
 
 CFLAGS      := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables \
                -isystem $(TOOLCHAIN)/include -isystem $(TOOLCHAIN)/include/c++/v1 \
-               -isystem $(TOOLCHAIN)/include/SDL2 -std=gnu++20 -D_GNU_SOURCE -D_LIBCPP_HAS_NO_LOCALIZATION -O2 -Wall
+               -isystem $(TOOLCHAIN)/include/SDL2 -std=gnu++20 -D_GNU_SOURCE \
+               -D_LIBCPP_HAS_NO_LOCALIZATION -O2 -Wall
 
 LDFLAGS     := -m elf_x86_64 -pie --script $(TOOLCHAIN)/link.x \
                --eh-frame-hdr -L$(TOOLCHAIN)/lib \
                -lkernel -lc -lc++ -lSceVideoOut -lScePad -lSceSysmodule \
-               -lSceUserService -lSceSystemService -lSDL2 \
+               -lSceUserService -lSceSystemService -lSceAudioOut -lSDL2 \
                $(TOOLCHAIN)/lib/crt1.o
 
 SRCS        := src/main.cpp src/converter.cpp
