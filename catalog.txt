@@ -1,0 +1,5 @@
+# F-501 Custom Ready-to-Use PS4 Presets Catalog
+# Format: id|name|gameTitleId|category|version|fileName|targetSubdir|description
+gta_explosive|Explosive Mod Menu (PS4)|CUSA00419|GTA V|v1.46 - 1.56|gta_explosive_ps4.bin|plugins|Custom GTA V menu with fun weapons & vehicle options
+re4r_infinite_rocket|RE4 Remake Infinite Rocket & Mercenaries Pack|CUSA33388|Resident Evil|RE4 Remake|re4r_rocket_ps4.pak|natives/PS4|Infinite launcher, bonus weapons & S+ rank helper
+ark_tek_pack|ARK Full Tek Engrams & Boss Drops Pack|CUSA06676|ARK: Survival Evolved|PS4 All Maps|ark_tek_pack_ps4.pak|Content/Paks/~mods|Unlocks Tek tier items and boosts boss element drops
