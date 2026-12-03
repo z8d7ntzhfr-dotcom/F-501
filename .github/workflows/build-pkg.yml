@@ -53,12 +53,20 @@ jobs:
           make clean
           make
 
+      - name: Add runtime modules
+        run: |
+          mkdir -p pkg/sce_module
+          for M in libc.prx libSceFios2.prx; do
+            F=$(find "$OO_PS4_TOOLCHAIN" -name "$M" | head -1)
+            if [ -n "$F" ]; then cp "$F" pkg/sce_module/; echo "added $M from $F"; else echo "WARNING: $M not found"; fi
+          done
+
       - name: Build PKG
         run: make pkg
 
       - name: Upload PS4 PKG
         uses: actions/upload-artifact@v4
         with:
-          name: F-501-F50100205-2.0.5
+          name: F-501-FHUB00205-2.0.5
           path: pkg/*.pkg
           if-no-files-found: error
