@@ -38,7 +38,7 @@ $(INTDIR)/eboot.bin: $(OBJS)
 	cd $(INTDIR) && $(CREATE_FSELF) -in=eboot.elf --eboot "eboot.bin" --paid $(PAID)
 
 pkg: $(INTDIR)/eboot.bin
-	@mkdir -p $(PKGDIR)/sce_sys $(PKGDIR)/assets $(PKGDIR)/presets
+	@mkdir -p $(PKGDIR)/sce_sys
 	$(PKG_TOOL) sfo_new $(PKGDIR)/sce_sys/param.sfo
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo APP_TYPE --type Integer --maxsize 4 --value 1
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo APP_VER --type Utf8 --maxsize 8 --value "02.05"
@@ -58,6 +58,7 @@ pkg: $(INTDIR)/eboot.bin
 	FILES=$$(find eboot.bin sce_sys assets presets -type f 2>/dev/null | sort | tr '\n' ' ') && \
 	echo "gp4 files: $$FILES" && \
 	$(CREATE_GP4) -out pkg.gp4 -content-id $(CONTENT_ID) -files "$$FILES" && \
+	sed -i 's|</rootdir>|  <dir targ_name="presets" />\n</rootdir>|' pkg.gp4 && \
 	$(PKG_TOOL) pkg_build pkg.gp4 .
 
 clean:
