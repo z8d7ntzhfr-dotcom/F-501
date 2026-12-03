@@ -1,0 +1,64 @@
+name: Build F-501 PS4 PKG
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-pkg:
+    runs-on: ubuntu-22.04
+    env:
+      DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"
+
+    steps:
+      - name: Checkout Source
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld make jq curl unzip python3-pil fonts-dejavu-core
+
+      - name: Fetch OpenOrbis toolchain
+        run: |
+          set -e
+          URL=$(curl -fsSL https://api.github.com/repos/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/latest \
+            | jq -r '[.assets[] | select(.name | test("\\.(tar\\.gz|tgz|zip)$"))][0].browser_download_url')
+          echo "Toolchain URL: $URL"
+          [ -n "$URL" ] && [ "$URL" != "null" ] || { echo "No toolchain asset found in latest release"; exit 1; }
+          mkdir -p "$HOME/oo" && cd "$HOME/oo"
+          curl -fsSL -o tc.bin "$URL"
+          case "$URL" in
+            *.zip) unzip -q tc.bin ;;
+            *)     tar xzf tc.bin ;;
+          esac
+          LINKX=$(find "$HOME/oo" -name link.x | head -1)
+          [ -n "$LINKX" ] || { echo "link.x not found in toolchain"; exit 1; }
+          TC=$(dirname "$LINKX")
+          echo "OO_PS4_TOOLCHAIN=$TC" >> "$GITHUB_ENV"
+          chmod +x "$TC"/bin/linux/* || true
+          echo "== toolchain root =="; ls "$TC"
+          echo "== bin/linux =="; ls "$TC/bin/linux"
+          echo "== SDL / freetype libs =="; ls "$TC/lib" | grep -iE 'sdl|freetype|png' || echo "WARNING: no SDL libs in toolchain/lib"
+
+      - name: Generate assets
+        run: |
+          mkdir -p pkg/sce_sys pkg/assets pkg/presets
+          cp /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf pkg/assets/font.ttf
+          python3 -c "from PIL import Image, ImageDraw; img = Image.new('RGB', (512, 512), (16, 22, 38)); d = ImageDraw.Draw(img); d.rectangle([32, 32, 480, 480], outline=(0, 190, 255), width=10); d.rectangle([90, 90, 422, 422], outline=(0, 230, 150), width=4); img.save('pkg/sce_sys/icon0.png')"
+
+      - name: Compile eboot.bin
+        run: |
+          make clean
+          make
+
+      - name: Build PKG
+        run: make pkg
+
+      - name: Upload PS4 PKG
+        uses: actions/upload-artifact@v4
+        with:
+          name: F-501-F50100205-2.0.5
+          path: pkg/*.pkg
+          if-no-files-found: error
