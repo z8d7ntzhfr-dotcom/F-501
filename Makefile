@@ -4,7 +4,7 @@ INTDIR    := build
 
 TITLE_ID    := FHUB00205
 CONTENT_ID  := IV0000-FHUB00205_00-F501MODHUB000205
-
+PAID        := 0x3800000000000011
 
 BINDIR       := $(TOOLCHAIN)/bin/linux
 CC           := clang++
