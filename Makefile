@@ -10,7 +10,6 @@ BINDIR       := $(TOOLCHAIN)/bin/linux
 CC           := clang++
 LD           := ld.lld
 CREATE_FSELF := $(BINDIR)/create-fself
-CREATE_GP4   := $(BINDIR)/create-gp4
 PKG_TOOL     := $(BINDIR)/PkgTool.Core
 
 CFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables \
@@ -57,8 +56,27 @@ pkg: $(INTDIR)/eboot.bin
 	@RS=$$(find $(TOOLCHAIN) -name right.sprx 2>/dev/null | head -n 1); \
 	if [ -n "$$RS" ]; then mkdir -p $(PKGDIR)/sce_sys/about; cp "$$RS" $(PKGDIR)/sce_sys/about/right.sprx; fi
 	cd $(PKGDIR) && \
-	$(CREATE_GP4) -out pkg.gp4 -content-id $(CONTENT_ID) -files "$$(find eboot.bin sce_sys assets presets -type f 2>/dev/null | sort | tr '\n' ' ')" && \
-	cat pkg.gp4 && \
+	{ \
+		echo '<?xml version="1.0" encoding="utf-8"?>'; \
+		echo '<psproject fmt="gp4" version="1000">'; \
+		echo '  <volume>'; \
+		echo '    <volume_type>pkg_ps4_app</volume_type>'; \
+		echo '    <volume_id>IV0000-F50100205_00-F501MODHUB000205</volume_id>'; \
+		echo '    <package_size>0</package_size>'; \
+		echo '    <chunks />'; \
+		echo '  </volume>'; \
+		echo '  <files img_no="0">'; \
+		for f in $$(find eboot.bin sce_sys assets presets -type f 2>/dev/null | sort); do \
+			echo "    <file orig_path=\"$$f\" targ_path=\"$$f\" />"; \
+		done; \
+		echo '  </files>'; \
+		echo '  <rootdir>'; \
+		echo '    <dir targ_name="sce_sys" />'; \
+		echo '    <dir targ_name="assets" />'; \
+		echo '    <dir targ_name="presets" />'; \
+		echo '  </rootdir>'; \
+		echo '</psproject>'; \
+	} > pkg.gp4 && \
 	$(PKG_TOOL) pkg_build pkg.gp4 .
 
 clean:
