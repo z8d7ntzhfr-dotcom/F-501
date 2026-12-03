@@ -2,9 +2,9 @@ TOOLCHAIN ?= $(OO_PS4_TOOLCHAIN)
 PKGDIR    := pkg
 INTDIR    := build
 
-TITLE_ID    := FHUB00205
-CONTENT_ID  := IV0000-FHUB00205_00-F501MODHUB000205
-PAID        := 0x3800000000000011
+TITLE_ID   := F50100205
+CONTENT_ID := IV0000-F50100205_00-F501MODHUB000205
+PAID       := 0x3800000000000011
 
 BINDIR       := $(TOOLCHAIN)/bin/linux
 CC           := clang++
@@ -20,9 +20,10 @@ CFLAGS := --target=x86_64-pc-freebsd12-elf -fPIC -funwind-tables \
 
 LDFLAGS := -m elf_x86_64 -pie --script $(TOOLCHAIN)/link.x \
 	--eh-frame-hdr -L$(TOOLCHAIN)/lib \
-	-lkernel -lc -lc++ -lSceVideoOut -lScePad -lSceSysmodule \
-	-lSceUserService -lSceSystemService -lSceAudioOut -lSDL2 \
-	$(TOOLCHAIN)/lib/crt1.o
+	$(TOOLCHAIN)/lib/crt1.o \
+	-lSceVideoOut -lScePad -lSceSysmodule -lSceUserService \
+	-lSceSystemService -lSceAudioOut -lSDL2 \
+	-lc++ -lc -lkernel
 
 SRCS := src/main.cpp src/converter.cpp
 OBJS := $(patsubst src/%.cpp,$(INTDIR)/%.o,$(SRCS))
@@ -36,9 +37,10 @@ $(INTDIR)/%.o: src/%.cpp
 $(INTDIR)/eboot.bin: $(OBJS)
 	$(LD) $(OBJS) -o $(INTDIR)/eboot.elf $(LDFLAGS)
 	cd $(INTDIR) && $(CREATE_FSELF) -in=eboot.elf --eboot "eboot.bin" --paid $(PAID)
+	test -s $(INTDIR)/eboot.bin
 
 pkg: $(INTDIR)/eboot.bin
-	@mkdir -p $(PKGDIR)/sce_sys
+	@mkdir -p $(PKGDIR)/sce_sys $(PKGDIR)/assets $(PKGDIR)/presets
 	$(PKG_TOOL) sfo_new $(PKGDIR)/sce_sys/param.sfo
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo APP_TYPE --type Integer --maxsize 4 --value 1
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo APP_VER --type Utf8 --maxsize 8 --value "02.05"
@@ -58,7 +60,6 @@ pkg: $(INTDIR)/eboot.bin
 	FILES=$$(find eboot.bin sce_sys assets presets -type f 2>/dev/null | sort | tr '\n' ' ') && \
 	echo "gp4 files: $$FILES" && \
 	$(CREATE_GP4) -out pkg.gp4 -content-id $(CONTENT_ID) -files "$$FILES" && \
-	sed -i 's|</rootdir>|  <dir targ_name="presets" />\n</rootdir>|' pkg.gp4 && \
 	$(PKG_TOOL) pkg_build pkg.gp4 .
 
 clean:
