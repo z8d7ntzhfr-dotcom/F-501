@@ -43,7 +43,7 @@ pkg: $(INTDIR)/eboot.bin
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo APP_TYPE --type Integer --maxsize 4 --value 1
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo APP_VER --type Utf8 --maxsize 8 --value "02.05"
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo ATTRIBUTE --type Integer --maxsize 4 --value 0
-	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo CATEGORY --type Utf8 --maxsize 4 --value "gd"
+	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo CATEGORY --type Utf8 --maxsize 4 --value "ac"
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo CONTENT_ID --type Utf8 --maxsize 48 --value "$(CONTENT_ID)"
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo DOWNLOAD_DATA_SIZE --type Integer --maxsize 4 --value 0
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo FORMAT --type Utf8 --maxsize 4 --value "obs"
@@ -53,17 +53,16 @@ pkg: $(INTDIR)/eboot.bin
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo TITLE_ID --type Utf8 --maxsize 12 --value "$(TITLE_ID)"
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo VERSION --type Utf8 --maxsize 8 --value "02.05"
 	cp $(INTDIR)/eboot.bin $(PKGDIR)/eboot.bin
-	cp $(PKGDIR)/sce_sys/param.sfo $(PKGDIR)/param.sfo
 	@RS=$$(find $(TOOLCHAIN) -name right.sprx 2>/dev/null | head -n 1); \
 	if [ -n "$$RS" ]; then mkdir -p $(PKGDIR)/sce_sys/about; cp "$$RS" $(PKGDIR)/sce_sys/about/right.sprx; fi
 	cd $(PKGDIR) && \
-	FILES=$$(find eboot.bin param.sfo sce_sys assets presets -type f 2>/dev/null | sort | tr '\n' ' ') && \
+	FILES=$$(find eboot.bin sce_sys assets presets -type f 2>/dev/null | sort | tr '\n' ' ') && \
 	echo "gp4 files: $$FILES" && \
-	$(CREATE_GP4) -out pkg.gp4 --content-id=$(CONTENT_ID) --files $$FILES && \
+	$(CREATE_GP4) -out pkg.gp4 --content-id=$(CONTENT_ID) --title-id=$(TITLE_ID) --version=02.05 --files $$FILES && \
 	sed -i 's|</rootdir>|  <dir targ_name="presets" />\n</rootdir>|' pkg.gp4 && \
 	$(PKG_TOOL) pkg_build pkg.gp4 $(PKGDIR)
 
 clean:
-	rm -rf $(INTDIR) $(PKGDIR)/eboot.bin $(PKGDIR)/param.sfo $(PKGDIR)/pkg.gp4 $(PKGDIR)/*.pkg
+	rm -rf $(INTDIR) $(PKGDIR)/eboot.bin $(PKGDIR)/pkg.gp4 $(PKGDIR)/*.pkg
 
 .PHONY: all pkg clean
