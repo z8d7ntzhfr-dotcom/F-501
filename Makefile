@@ -46,7 +46,6 @@ pkg: $(INTDIR)/eboot.bin
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo CATEGORY --type Utf8 --maxsize 4 --value "gd"
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo CONTENT_ID --type Utf8 --maxsize 48 --value "$(CONTENT_ID)"
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo DOWNLOAD_DATA_SIZE --type Integer --maxsize 4 --value 0
-	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo FORMAT --type Utf8 --maxsize 4 --value "obs"
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo PARENTAL_LEVEL --type Integer --maxsize 4 --value 1
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo SYSTEM_VER --type Integer --maxsize 4 --value 0
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo TITLE --type Utf8 --maxsize 128 --value "F-501 Mod Hub"
