@@ -36,7 +36,8 @@ $(INTDIR)/%.o: src/%.cpp
 
 $(INTDIR)/eboot.bin: $(OBJS)
 	$(LD) $(OBJS) -o $(INTDIR)/eboot.elf $(LDFLAGS)
-	cd $(INTDIR) && $(CREATE_FSELF) -in=eboot.elf --out=eboot.oelf --eboot "eboot.bin" --paid $(PAID)
+	cd $(INTDIR) && $(CREATE_FSELF) -in=eboot.elf --out=eboot.bin --paid $(PAID)
+
 
 pkg: $(INTDIR)/eboot.bin
 	@mkdir -p $(PKGDIR)/sce_sys
