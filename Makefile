@@ -39,6 +39,7 @@ $(INTDIR)/eboot.bin: $(OBJS)
 
 pkg: $(INTDIR)/eboot.bin
 	@mkdir -p $(PKGDIR)/sce_sys
+
 	$(PKG_TOOL) sfo_new $(PKGDIR)/sce_sys/param.sfo
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo APP_TYPE --type Integer --maxsize 4 --value 1
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo APP_VER --type Utf8 --maxsize 8 --value "02.05"
