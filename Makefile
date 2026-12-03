@@ -55,11 +55,13 @@ pkg: $(INTDIR)/eboot.bin
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo VERSION --type Utf8 --maxsize 8 --value "02.05"
 	cp $(INTDIR)/eboot.bin $(PKGDIR)/eboot.bin
 	@RS=$$(find $(TOOLCHAIN) -name right.sprx 2>/dev/null | head -1); \
-if [ -n "$$RS" ]; then mkdir -p $(PKGDIR)/sce_sys/about; cp "$$RS" $(PKGDIR)/sce_sys/about/right.sprx; else echo "note: right.sprx not found in toolchain"; fi
-	cd $(PKGDIR) && FILES=$$(find eboot.bin sce_sys assets presets -type f 2>/dev/null | tr '\n' ' ') && \
-echo "gp4 files: $$FILES" && \
-	$(CREATE_GP4) -out pkg.gp4 --content-id=$(CONTENT_ID) --files "$$FILES"
-	cd $(PKGDIR) && $(PKG_TOOL) pkg_build pkg.gp4 .
+	if [ -n "$$RS" ]; then mkdir -p $(PKGDIR)/sce_sys/about; cp "$$RS" $(PKGDIR)/sce_sys/about/right.sprx; fi
+	cd $(PKGDIR) && \
+	FILES=$$(find eboot.bin sce_sys assets presets -type f 2>/dev/null | sort | tr '\n' ' ') && \
+	echo "gp4 files: $$FILES" && \
+	$(CREATE_GP4) -out pkg.gp4 --content-id=$(CONTENT_ID) --files "$$FILES" && \
+	cat pkg.gp4 && \
+	$(PKG_TOOL) pkg_build pkg.gp4 $(PKGDIR)
 
 clean:
 	rm -rf $(INTDIR) $(PKGDIR)/eboot.bin $(PKGDIR)/pkg.gp4 $(PKGDIR)/*.pkg
