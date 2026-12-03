@@ -43,7 +43,7 @@ pkg: $(INTDIR)/eboot.bin
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo APP_TYPE --type Integer --maxsize 4 --value 1
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo APP_VER --type Utf8 --maxsize 8 --value "02.05"
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo ATTRIBUTE --type Integer --maxsize 4 --value 0
-	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo CATEGORY --type Utf8 --maxsize 4 --value "ac"
+	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo CATEGORY --type Utf8 --maxsize 4 --value "gd"
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo CONTENT_ID --type Utf8 --maxsize 48 --value "$(CONTENT_ID)"
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo DOWNLOAD_DATA_SIZE --type Integer --maxsize 4 --value 0
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo FORMAT --type Utf8 --maxsize 4 --value "obs"
@@ -58,7 +58,7 @@ pkg: $(INTDIR)/eboot.bin
 	cd $(PKGDIR) && \
 	FILES=$$(find eboot.bin sce_sys assets presets -type f 2>/dev/null | sort | tr '\n' ' ') && \
 	echo "gp4 files: $$FILES" && \
-	$(CREATE_GP4) -out pkg.gp4 --content-id=$(CONTENT_ID) --title-id=$(TITLE_ID) --version=02.05 --files $$FILES && \
+	$(CREATE_GP4) -out pkg.gp4 -content-id $(CONTENT_ID) -files "$$FILES" && \
 	sed -i 's|</rootdir>|  <dir targ_name="presets" />\n</rootdir>|' pkg.gp4 && \
 	$(PKG_TOOL) pkg_build pkg.gp4 $(PKGDIR)
 
