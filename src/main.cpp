@@ -4,6 +4,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <exception>
 #include <filesystem>
 #include "converter.hpp"
@@ -52,6 +53,64 @@ static void DrawText(SDL_Renderer* r, const BitmapFont& font, const std::string&
         SDL_RenderCopy(r, font.tex, &src, &dst);
         pen += FA_ADV[idx] * sc;
     }
+}
+
+// ---- Direct PS4 pad input (fallback when SDL does not report the controller) ----
+extern "C" {
+int sceUserServiceInitialize(const void* params);
+int sceUserServiceGetInitialUser(int* userId);
+int scePadInit(void);
+int scePadOpen(int userId, int type, int index, const void* param);
+int scePadReadState(int handle, void* data);
+}
+
+struct PadState {
+    int handle = -1;
+    unsigned int prev = 0;
+    unsigned int cur = 0;
+    Uint32 nextRepeat[4] = { 0, 0, 0, 0 };
+};
+
+static const Uint32 PAD_SYNTHETIC = 9999;   // marks events we generate ourselves
+
+static void PushPadButton(Uint8 button) {
+    SDL_Event ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.type = SDL_CONTROLLERBUTTONDOWN;
+    ev.cbutton.which = (int)PAD_SYNTHETIC;
+    ev.cbutton.button = button;
+    ev.cbutton.state = SDL_PRESSED;
+    SDL_PushEvent(&ev);
+}
+
+static void PollScePad(PadState& ps) {
+    if (ps.handle < 0) return;
+    alignas(16) unsigned char buf[512];
+    memset(buf, 0, sizeof(buf));
+    if (scePadReadState(ps.handle, buf) < 0) return;
+    unsigned int cur = 0;
+    memcpy(&cur, buf, 4);                       // OrbisPadData starts with the 32-bit button mask
+    unsigned int pressed = cur & ~ps.prev;
+    const Uint32 now = SDL_GetTicks();
+
+    // D-Pad with auto-repeat: UP 0x10, RIGHT 0x20, DOWN 0x40, LEFT 0x80
+    const unsigned int dbit[4] = { 0x10, 0x20, 0x40, 0x80 };
+    const Uint8 dbtn[4] = { SDL_CONTROLLER_BUTTON_DPAD_UP, SDL_CONTROLLER_BUTTON_DPAD_RIGHT,
+                            SDL_CONTROLLER_BUTTON_DPAD_DOWN, SDL_CONTROLLER_BUTTON_DPAD_LEFT };
+    for (int i = 0; i < 4; ++i) {
+        if (pressed & dbit[i]) { PushPadButton(dbtn[i]); ps.nextRepeat[i] = now + 400; }
+        else if ((cur & dbit[i]) && now >= ps.nextRepeat[i]) { PushPadButton(dbtn[i]); ps.nextRepeat[i] = now + 120; }
+    }
+    // L1 0x400, R1 0x800, TRIANGLE 0x1000, CIRCLE 0x2000, CROSS 0x4000, SQUARE 0x8000
+    if (pressed & 0x0400) PushPadButton(SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
+    if (pressed & 0x0800) PushPadButton(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
+    if (pressed & 0x1000) PushPadButton(SDL_CONTROLLER_BUTTON_Y);
+    if (pressed & 0x2000) PushPadButton(SDL_CONTROLLER_BUTTON_B);
+    if (pressed & 0x4000) PushPadButton(SDL_CONTROLLER_BUTTON_A);
+    if (pressed & 0x8000) PushPadButton(SDL_CONTROLLER_BUTTON_X);
+
+    ps.prev = cur;
+    ps.cur = cur;
 }
 
 // Boot log: written to internal storage and (if mounted) to the USB root, so a black screen can be diagnosed.
@@ -113,6 +172,18 @@ int main(int argc, char* argv[]) {
         }
     }
 
+    PadState pad;
+    bool sdlPadWorks = false;
+    {
+        int rcU = sceUserServiceInitialize(nullptr);
+        int userId = 0;
+        int rcG = sceUserServiceGetInitialUser(&userId);
+        int rcI = scePadInit();
+        pad.handle = scePadOpen(userId, 0, 0, nullptr);
+        Log("pad: sdlController=%p userSvcInit=%d getUser=%d user=%d padInit=%d padHandle=%d",
+            (void*)controller, rcU, rcG, userId, rcI, pad.handle);
+    }
+
     Log("creating engine");
     ModConverterEngine engine;
     Log("engine ok");
@@ -143,8 +214,10 @@ int main(int argc, char* argv[]) {
     SDL_Event e;
 
     while (running) {
+        if (!sdlPadWorks) PollScePad(pad);
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_QUIT) running = false;
+            if (e.type == SDL_CONTROLLERBUTTONDOWN && (Uint32)e.cbutton.which != PAD_SYNTHETIC) sdlPadWorks = true;
 
             if (e.type == SDL_CONTROLLERBUTTONDOWN) {
                 switch (e.cbutton.button) {
@@ -331,6 +404,11 @@ int main(int argc, char* argv[]) {
 
         DrawRect(renderer, 0, 985, 1920, 95, { 20, 26, 42, 255 });
         DrawText(renderer, fontBody, statusBanner, 60, 1015, { 255, 230, 120, 255 });
+        {
+            char dbg[96];
+            snprintf(dbg, sizeof(dbg), "pad: %s  btn=0x%05X", sdlPadWorks ? "SDL" : (pad.handle >= 0 ? "scePad" : "NONE"), pad.cur);
+            DrawText(renderer, fontSmall, dbg, 1500, 34, { 160, 255, 160, 255 });
+        }
 
         SDL_RenderPresent(renderer);
         static bool firstFrameLogged = false;
