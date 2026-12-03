@@ -1,5 +1,8 @@
 # F-501 Custom Ready-to-Use PS4 Presets Catalog
 # Format: id|name|gameTitleId|category|version|fileName|targetSubdir|description
+gta_velora|Velora Menu + Arabic Support|CUSA00419|GTA V|v1.46 - 1.56|gta_velora_ps4.bin|plugins|Lightweight GTA V mod menu with custom spawner & protections
 gta_explosive|Explosive Mod Menu (PS4)|CUSA00419|GTA V|v1.46 - 1.56|gta_explosive_ps4.bin|plugins|Custom GTA V menu with fun weapons & vehicle options
+gta_orbx|Orbx Mod Menu (PS4 Ready)|CUSA00419|GTA V|v1.38 - 1.56|gta_orbx_ps4.bin|plugins|Full GTA V internal menu: vehicles, weapons, teleport, recovery
 re4r_infinite_rocket|RE4 Remake Infinite Rocket & Mercenaries Pack|CUSA33388|Resident Evil|RE4 Remake|re4r_rocket_ps4.pak|natives/PS4|Infinite launcher, bonus weapons & S+ rank helper
+re4_classic_hd|RE4 Classic HD & Mercenaries Preset|CUSA04885|Resident Evil|RE4 Classic|re4_classic_ps4.dat|data|Classic RE4 preset pack for PS4
 ark_tek_pack|ARK Full Tek Engrams & Boss Drops Pack|CUSA06676|ARK: Survival Evolved|PS4 All Maps|ark_tek_pack_ps4.pak|Content/Paks/~mods|Unlocks Tek tier items and boosts boss element drops
