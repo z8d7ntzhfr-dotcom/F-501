@@ -38,7 +38,7 @@ $(INTDIR)/eboot.bin: $(OBJS)
 	cd $(INTDIR) && $(CREATE_FSELF) -in=eboot.elf --eboot "eboot.bin" --paid $(PAID)
 
 pkg: $(INTDIR)/eboot.bin
-	@mkdir -p $(PKGDIR)/sce_sys
+	@mkdir -p $(PKGDIR)/sce_sys $(PKGDIR)/assets $(PKGDIR)/presets
 	$(PKG_TOOL) sfo_new $(PKGDIR)/sce_sys/param.sfo
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo APP_TYPE --type Integer --maxsize 4 --value 1
 	$(PKG_TOOL) sfo_setentry $(PKGDIR)/sce_sys/param.sfo APP_VER --type Utf8 --maxsize 8 --value "02.05"
