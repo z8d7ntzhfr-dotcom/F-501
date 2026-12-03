@@ -1,93 +1,109 @@
 #include <SDL2/SDL.h>
 #include <vector>
 #include <string>
+#include <cstdarg>
+#include <cstdio>
+#include <cstdlib>
+#include <exception>
+#include <filesystem>
 #include "converter.hpp"
-
-struct TTF_Font {};
+#include "font_atlas.h"
 
 static void DrawRect(SDL_Renderer* r, int x, int y, int w, int h, SDL_Color c, bool fill = true) {
-    if (!r) return;
     SDL_SetRenderDrawColor(r, c.r, c.g, c.b, c.a);
     SDL_Rect rect{ x, y, w, h };
-    if (fill) {
-        SDL_RenderFillRect(r, &rect);
-    } else {
-        SDL_RenderDrawRect(r, &rect);
+    if (fill) SDL_RenderFillRect(r, &rect);
+    else SDL_RenderDrawRect(r, &rect);
+}
+
+// Built-in bitmap font (no SDL2_ttf needed). Non-ASCII characters are drawn as '?'.
+struct BitmapFont {
+    SDL_Texture* tex = nullptr;
+    int px = 22;
+};
+
+static SDL_Texture* CreateFontAtlas(SDL_Renderer* r) {
+    static unsigned int pixels[FA_W * FA_H];
+    for (int i = 0; i < FA_W * FA_H; ++i) pixels[i] = ((unsigned int)FA_DATA[i] << 24) | 0x00FFFFFFu;
+    SDL_Surface* surf = SDL_CreateRGBSurfaceFrom(pixels, FA_W, FA_H, 32, FA_W * 4,
+                                                 0x00FF0000, 0x0000FF00, 0x000000FF, 0xFF000000);
+    if (!surf) return nullptr;
+    SDL_Texture* tex = SDL_CreateTextureFromSurface(r, surf);
+    SDL_FreeSurface(surf);
+    if (tex) SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
+    return tex;
+}
+
+static void DrawText(SDL_Renderer* r, const BitmapFont& font, const std::string& text, int x, int y, SDL_Color color) {
+    if (!font.tex || text.empty()) return;
+    SDL_SetTextureColorMod(font.tex, color.r, color.g, color.b);
+    SDL_SetTextureAlphaMod(font.tex, color.a);
+    const float sc = (float)font.px / (float)FA_SIZE;
+    float pen = (float)x;
+    for (size_t i = 0; i < text.size(); ++i) {
+        unsigned char c = (unsigned char)text[i];
+        if (c >= 0x80) {                       // UTF-8: draw one '?' per character
+            if (c >= 0xC0) c = '?'; else continue;
+        }
+        if (c < FA_FIRST || c >= FA_FIRST + FA_COUNT) c = '?';
+        int idx = c - FA_FIRST;
+        SDL_Rect src{ (idx % FA_COLS) * FA_CELL_W, (idx / FA_COLS) * FA_CELL_H, FA_CELL_W, FA_CELL_H };
+        SDL_Rect dst{ (int)pen - (int)(2 * sc), y, (int)(FA_CELL_W * sc + 0.5f), (int)(FA_CELL_H * sc + 0.5f) };
+        SDL_RenderCopy(r, font.tex, &src, &dst);
+        pen += FA_ADV[idx] * sc;
     }
 }
 
-static void DrawText(SDL_Renderer* r, TTF_Font* font, const std::string& text, int x, int y, SDL_Color color) {
-    (void)r;
-    (void)font;
-    (void)text;
-    (void)x;
-    (void)y;
-    (void)color;
-}
-
-template <typename Engine, typename ModT>
-static bool TryInstallMod(Engine& eng, const ModT& mod, const std::string& targetGame) {
-    if constexpr (requires { eng.InstallMod(mod, targetGame); }) {
-        return eng.InstallMod(mod, targetGame);
-    } else if constexpr (requires { eng.InstallMod(mod); }) {
-        return eng.InstallMod(mod);
-    } else if constexpr (requires { eng.ConvertAndInstall(mod, targetGame); }) {
-        return eng.ConvertAndInstall(mod, targetGame);
-    } else {
-        (void)eng;
-        (void)mod;
-        (void)targetGame;
-        return false;
-    }
-}
-
-template <typename Rec>
-static std::string GetInstalledModLabel(const Rec& rec) {
-    if constexpr (requires { rec.name; }) {
-        return rec.name;
-    } else if constexpr (requires { rec.modName; }) {
-        return rec.modName;
-    } else if constexpr (requires { rec.title; }) {
-        return rec.title;
-    } else if constexpr (requires { rec.id; }) {
-        return rec.id;
-    } else {
-        (void)rec;
-        return "Installed Mod";
+// Boot log: written to internal storage and (if mounted) to the USB root, so a black screen can be diagnosed.
+static void Log(const char* fmt, ...) {
+    const char* paths[] = { "/data/F-501/boot.log", "/mnt/usb0/F-501-boot.log" };
+    for (const char* path : paths) {
+        FILE* f = fopen(path, "a");
+        if (!f) continue;
+        va_list ap;
+        va_start(ap, fmt);
+        vfprintf(f, fmt, ap);
+        va_end(ap);
+        fputc('\n', f);
+        fclose(f);
     }
 }
 
 int main(int argc, char* argv[]) {
-    (void)argc;
-    (void)argv;
+    std::error_code ec;
+    std::filesystem::create_directories("/data/F-501", ec);
+    Log("=== F-501 boot v2.0.5 ===");
+    std::set_terminate([]() { Log("FATAL: uncaught C++ exception (std::terminate)"); std::abort(); });
 
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) < 0) {
+        Log("SDL_Init failed: %s", SDL_GetError());
         return -1;
     }
+    Log("SDL_Init ok");
 
-    SDL_Window* window = SDL_CreateWindow(
-        "F-501 Mod Hub & Converter",
-        SDL_WINDOWPOS_CENTERED,
-        SDL_WINDOWPOS_CENTERED,
-        1920,
-        1080,
-        SDL_WINDOW_SHOWN
-    );
-    if (!window) {
-        SDL_Quit();
-        return -1;
-    }
+    SDL_Window* window = SDL_CreateWindow("F-501 Mod Hub & Converter",
+        SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1920, 1080, SDL_WINDOW_SHOWN);
+    Log("window=%p err=%s", (void*)window, SDL_GetError());
+    if (!window) return -1;
 
     SDL_Renderer* renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
     if (!renderer) {
-        SDL_DestroyWindow(window);
-        SDL_Quit();
-        return -1;
+        Log("accelerated renderer failed: %s", SDL_GetError());
+        renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
     }
+    if (!renderer) {
+        Log("software renderer failed: %s", SDL_GetError());
+        renderer = SDL_CreateRenderer(window, -1, 0);
+    }
+    Log("renderer=%p err=%s", (void*)renderer, SDL_GetError());
+    if (!renderer) return -1;
 
-    TTF_Font* fontTitle = nullptr;
-    TTF_Font* fontBody = nullptr;
-    TTF_Font* fontSmall = nullptr;
+    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
+    SDL_Texture* fontAtlas = CreateFontAtlas(renderer);
+    BitmapFont fontTitle{ fontAtlas, 30 };
+    BitmapFont fontBody { fontAtlas, 22 };
+    BitmapFont fontSmall{ fontAtlas, 18 };
+    Log("font atlas=%p", (void*)fontAtlas);
 
     SDL_GameController* controller = nullptr;
     for (int i = 0; i < SDL_NumJoysticks(); ++i) {
@@ -97,7 +113,9 @@ int main(int argc, char* argv[]) {
         }
     }
 
+    Log("creating engine");
     ModConverterEngine engine;
+    Log("engine ok");
     std::vector<std::string> sourcePaths = { "/mnt/usb0", "/mnt/usb1", "/data/mods_in" };
     int currentSourceIdx = 0;
 
@@ -111,158 +129,219 @@ int main(int argc, char* argv[]) {
     auto games = engine.ScanInstalledGames();
     auto incomingMods = engine.ScanIncomingMods(sourcePaths[currentSourceIdx]);
     auto installedMods = engine.LoadInstalledRegistry();
+    Log("scan done: categories=%d games=%d incoming=%d installed=%d", (int)presetCategories.size(), (int)games.size(), (int)incomingMods.size(), (int)installedMods.size());
 
     int activeTab = 0;
-    int focusCol = 0;
-    int selectedModIdx = 0;
+    int focusCol  = 0;
+    int selectedModIdx  = 0;
     int selectedGameIdx = 0;
-    int statusMessageTimer = 0;
-    std::string statusMessage = "F-501 Mod Hub Ready";
+    int selectedInstIdx = 0;
+
+    std::string statusBanner = "F-501 Ready | L1/R1: Tabs | D-Pad: Navigate | X: Install/Convert/Toggle | Square: Switch USB";
 
     bool running = true;
+    SDL_Event e;
+
     while (running) {
-        SDL_Event event;
-        while (SDL_PollEvent(&event)) {
-            if (event.type == SDL_QUIT) {
-                running = false;
-            } else if (event.type == SDL_CONTROLLERDEVICEADDED && !controller) {
-                if (SDL_IsGameController(event.cdevice.which)) {
-                    controller = SDL_GameControllerOpen(event.cdevice.which);
-                }
-            } else if (event.type == SDL_CONTROLLERDEVICEREMOVED && controller) {
-                SDL_GameController* removed = SDL_GameControllerFromInstanceID(event.cdevice.which);
-                if (removed == controller) {
-                    SDL_GameControllerClose(controller);
-                    controller = nullptr;
-                }
-            } else if (event.type == SDL_CONTROLLERBUTTONDOWN) {
-                switch (event.cbutton.button) {
+        while (SDL_PollEvent(&e)) {
+            if (e.type == SDL_QUIT) running = false;
+
+            if (e.type == SDL_CONTROLLERBUTTONDOWN) {
+                switch (e.cbutton.button) {
                     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:
                         activeTab = (activeTab + 2) % 3;
+                        focusCol = 0;
+                        installedMods = engine.LoadInstalledRegistry();
                         break;
+
                     case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:
                         activeTab = (activeTab + 1) % 3;
+                        focusCol = 0;
+                        installedMods = engine.LoadInstalledRegistry();
                         break;
+
                     case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
-                        if (focusCol > 0) --focusCol;
-                        if (!presetCategories.empty() && selectedCatIdx > 0) {
-                            --selectedCatIdx;
-                            currentPresets = engine.GetPresetsForCategory(presetCategories[selectedCatIdx]);
-                            selectedPresetIdx = 0;
-                        }
-                        break;
                     case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
-                        ++focusCol;
-                        if (!presetCategories.empty() && selectedCatIdx + 1 < static_cast<int>(presetCategories.size())) {
-                            ++selectedCatIdx;
-                            currentPresets = engine.GetPresetsForCategory(presetCategories[selectedCatIdx]);
-                            selectedPresetIdx = 0;
-                        }
+                        if (activeTab == 0 || activeTab == 1) focusCol = 1 - focusCol;
                         break;
+
                     case SDL_CONTROLLER_BUTTON_DPAD_UP:
-                        if (selectedModIdx > 0) --selectedModIdx;
-                        if (selectedGameIdx > 0) --selectedGameIdx;
-                        if (selectedPresetIdx > 0) --selectedPresetIdx;
+                        if (activeTab == 0) {
+                            if (focusCol == 0 && !presetCategories.empty()) {
+                                selectedCatIdx = (selectedCatIdx - 1 + presetCategories.size()) % presetCategories.size();
+                                currentPresets = engine.GetPresetsForCategory(presetCategories[selectedCatIdx]);
+                                selectedPresetIdx = 0;
+                            } else if (focusCol == 1 && !currentPresets.empty()) {
+                                selectedPresetIdx = (selectedPresetIdx - 1 + currentPresets.size()) % currentPresets.size();
+                            }
+                        } else if (activeTab == 1) {
+                            if (focusCol == 0 && !incomingMods.empty())
+                                selectedModIdx = (selectedModIdx - 1 + incomingMods.size()) % incomingMods.size();
+                            else if (focusCol == 1 && !games.empty())
+                                selectedGameIdx = (selectedGameIdx - 1 + games.size()) % games.size();
+                        } else if (!installedMods.empty()) {
+                            selectedInstIdx = (selectedInstIdx - 1 + installedMods.size()) % installedMods.size();
+                        }
                         break;
+
                     case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
-                        if (!incomingMods.empty() && selectedModIdx + 1 < static_cast<int>(incomingMods.size())) {
-                            ++selectedModIdx;
-                        }
-                        if (!games.empty() && selectedGameIdx + 1 < static_cast<int>(games.size())) {
-                            ++selectedGameIdx;
-                        }
-                        if (!currentPresets.empty() && selectedPresetIdx + 1 < static_cast<int>(currentPresets.size())) {
-                            ++selectedPresetIdx;
+                        if (activeTab == 0) {
+                            if (focusCol == 0 && !presetCategories.empty()) {
+                                selectedCatIdx = (selectedCatIdx + 1) % presetCategories.size();
+                                currentPresets = engine.GetPresetsForCategory(presetCategories[selectedCatIdx]);
+                                selectedPresetIdx = 0;
+                            } else if (focusCol == 1 && !currentPresets.empty()) {
+                                selectedPresetIdx = (selectedPresetIdx + 1) % currentPresets.size();
+                            }
+                        } else if (activeTab == 1) {
+                            if (focusCol == 0 && !incomingMods.empty())
+                                selectedModIdx = (selectedModIdx + 1) % incomingMods.size();
+                            else if (focusCol == 1 && !games.empty())
+                                selectedGameIdx = (selectedGameIdx + 1) % games.size();
+                        } else if (!installedMods.empty()) {
+                            selectedInstIdx = (selectedInstIdx + 1) % installedMods.size();
                         }
                         break;
-                    case SDL_CONTROLLER_BUTTON_Y:
-                        if (!sourcePaths.empty()) {
-                            currentSourceIdx = (currentSourceIdx + 1) % static_cast<int>(sourcePaths.size());
+
+                    case SDL_CONTROLLER_BUTTON_X:
+                        if (activeTab == 1) {
+                            currentSourceIdx = (currentSourceIdx + 1) % sourcePaths.size();
                             incomingMods = engine.ScanIncomingMods(sourcePaths[currentSourceIdx]);
                             selectedModIdx = 0;
-                            statusMessage = "Source: " + sourcePaths[currentSourceIdx];
-                            statusMessageTimer = 180;
+                            statusBanner = "Scanning: " + sourcePaths[currentSourceIdx] +
+                                           " (" + std::to_string(incomingMods.size()) + " found)";
                         }
                         break;
+
                     case SDL_CONTROLLER_BUTTON_A:
-                        if (!incomingMods.empty() && selectedModIdx < static_cast<int>(incomingMods.size())) {
-                            std::string targetGame = games.empty() ? "" : games[selectedGameIdx].titleId;
-                            if (TryInstallMod(engine, incomingMods[selectedModIdx], targetGame)) {
+                        if (activeTab == 0) {
+                            if (focusCol == 0) {
+                                focusCol = 1;
+                            } else if (!currentPresets.empty()) {
+                                engine.InstallPresetMod(currentPresets[selectedPresetIdx], "AUTO", statusBanner);
                                 installedMods = engine.LoadInstalledRegistry();
-                                statusMessage = "Installed mod successfully";
-                            } else {
-                                statusMessage = "Mod install failed";
                             }
-                            statusMessageTimer = 180;
+                        } else if (activeTab == 1) {
+                            if (!incomingMods.empty() && !games.empty()) {
+                                engine.ConvertAndInstall(incomingMods[selectedModIdx], games[selectedGameIdx], statusBanner);
+                                installedMods = engine.LoadInstalledRegistry();
+                            } else {
+                                statusBanner = "Select both a PC Mod and an installed PS4 Game.";
+                            }
+                        } else if (!installedMods.empty()) {
+                            engine.ToggleModState(installedMods[selectedInstIdx], statusBanner);
                         }
                         break;
-                    case SDL_CONTROLLER_BUTTON_B:
-                        running = false;
-                        break;
-                    default:
+
+                    case SDL_CONTROLLER_BUTTON_Y:
+                        if (activeTab == 2 && !installedMods.empty()) {
+                            engine.UninstallMod(installedMods[selectedInstIdx], statusBanner);
+                            installedMods = engine.LoadInstalledRegistry();
+                            if (selectedInstIdx >= (int)installedMods.size()) selectedInstIdx = 0;
+                        }
                         break;
                 }
             }
         }
 
-        if (statusMessageTimer > 0) {
-            --statusMessageTimer;
-            if (statusMessageTimer == 0) {
-                statusMessage.clear();
+        DrawRect(renderer, 0, 0, 1920, 1080, { 14, 18, 28, 255 });
+
+        DrawRect(renderer, 0, 0, 1920, 95, { 22, 30, 48, 255 });
+        DrawRect(renderer, 0, 93, 1920, 4, { 0, 185, 255, 255 });
+        DrawText(renderer, fontTitle, "F-501 PS4 Mod Hub & PC Converter [F50100205 v2.0.5]", 60, 28, { 255, 255, 255, 255 });
+
+        const char* tabTitles[3] = {
+            "1. Ready PS4 Mods (GTA V, RE, ARK & More)",
+            "2. PC -> PS4 Mod Converter",
+            "3. Installed Mods Manager"
+        };
+        for (int t = 0; t < 3; ++t) {
+            int tx = 60 + t * 605;
+            SDL_Color bg = (activeTab == t) ? SDL_Color{ 0, 145, 225, 255 } : SDL_Color{ 30, 38, 58, 255 };
+            DrawRect(renderer, tx, 118, 590, 56, bg);
+            DrawText(renderer, fontBody, tabTitles[t], tx + 22, 132, { 255, 255, 255, 255 });
+        }
+
+        if (activeTab == 0) {
+            DrawRect(renderer, 60, 195, 560, 760, { 20, 26, 42, 255 });
+            DrawRect(renderer, 60, 195, 560, 760,
+                     focusCol == 0 ? SDL_Color{ 0, 190, 255, 255 } : SDL_Color{ 48, 58, 82, 255 }, false);
+            DrawText(renderer, fontBody, "Select PS4 Game:", 85, 212, { 0, 200, 255, 255 });
+
+            for (size_t i = 0; i < presetCategories.size() && i < 10; ++i) {
+                int ry = 258 + (int)i * 64;
+                bool sel = ((int)i == selectedCatIdx);
+                DrawRect(renderer, 80, ry, 520, 54, sel ? SDL_Color{ 0, 115, 185, 255 } : SDL_Color{ 28, 36, 54, 255 });
+                DrawText(renderer, fontBody, presetCategories[i], 100, ry + 13, { 255, 255, 255, 255 });
+            }
+
+            DrawRect(renderer, 650, 195, 1210, 760, { 20, 26, 42, 255 });
+            DrawRect(renderer, 650, 195, 1210, 760,
+                     focusCol == 1 ? SDL_Color{ 0, 190, 255, 255 } : SDL_Color{ 48, 58, 82, 255 }, false);
+            DrawText(renderer, fontBody, "Ready-to-Install PS4 Mods (Press X to Install):", 675, 212, { 0, 230, 150, 255 });
+
+            for (size_t i = 0; i < currentPresets.size() && i < 8; ++i) {
+                int ry = 258 + (int)i * 84;
+                bool sel = ((int)i == selectedPresetIdx && focusCol == 1);
+                DrawRect(renderer, 670, ry, 1170, 74, sel ? SDL_Color{ 0, 130, 100, 255 } : SDL_Color{ 28, 36, 54, 255 });
+                DrawText(renderer, fontBody, currentPresets[i].name + "  [" + currentPresets[i].versionTag + "]", 690, ry + 10, { 255, 255, 255, 255 });
+                DrawText(renderer, fontSmall, currentPresets[i].description, 690, ry + 42, { 190, 205, 225, 255 });
+            }
+
+        } else if (activeTab == 1) {
+            DrawRect(renderer, 60, 195, 880, 760, { 20, 26, 42, 255 });
+            DrawRect(renderer, 60, 195, 880, 760,
+                     focusCol == 0 ? SDL_Color{ 0, 190, 255, 255 } : SDL_Color{ 48, 58, 82, 255 }, false);
+            DrawText(renderer, fontBody, "PC Mods Source: " + sourcePaths[currentSourceIdx] + " [Square: Switch]", 85, 212, { 0, 200, 255, 255 });
+
+            for (size_t i = 0; i < incomingMods.size() && i < 10; ++i) {
+                int ry = 258 + (int)i * 64;
+                bool sel = ((int)i == selectedModIdx);
+                DrawRect(renderer, 80, ry, 840, 54, sel ? SDL_Color{ 0, 115, 185, 255 } : SDL_Color{ 28, 36, 54, 255 });
+                DrawText(renderer, fontBody, incomingMods[i].name + " (" + engine.EngineTypeToString(incomingMods[i].engine) + ")", 98, ry + 13, { 255, 255, 255, 255 });
+            }
+
+            DrawRect(renderer, 980, 195, 880, 760, { 20, 26, 42, 255 });
+            DrawRect(renderer, 980, 195, 880, 760,
+                     focusCol == 1 ? SDL_Color{ 0, 190, 255, 255 } : SDL_Color{ 48, 58, 82, 255 }, false);
+            DrawText(renderer, fontBody, "Target Installed PS4 Game:", 1005, 212, { 0, 230, 150, 255 });
+
+            for (size_t i = 0; i < games.size() && i < 10; ++i) {
+                int ry = 258 + (int)i * 64;
+                bool sel = ((int)i == selectedGameIdx);
+                DrawRect(renderer, 1000, ry, 840, 54, sel ? SDL_Color{ 0, 140, 105, 255 } : SDL_Color{ 28, 36, 54, 255 });
+                DrawText(renderer, fontBody, games[i].displayName, 1018, ry + 13, { 255, 255, 255, 255 });
+            }
+
+        } else {
+            DrawRect(renderer, 60, 195, 1800, 760, { 20, 26, 42, 255 });
+            DrawText(renderer, fontBody, "Installed PS4 Mods (X: Enable/Disable | Triangle: Uninstall & Restore Backup):", 85, 212, { 0, 200, 255, 255 });
+
+            for (size_t i = 0; i < installedMods.size() && i < 10; ++i) {
+                int ry = 258 + (int)i * 64;
+                bool sel = ((int)i == selectedInstIdx);
+                DrawRect(renderer, 80, ry, 1760, 54, sel ? SDL_Color{ 0, 115, 185, 255 } : SDL_Color{ 28, 36, 54, 255 });
+                DrawText(renderer, fontBody, "[" + installedMods[i].targetTitleId + "]  " + installedMods[i].modName, 100, ry + 13, { 255, 255, 255, 255 });
+
+                SDL_Color badge = installedMods[i].enabled ? SDL_Color{ 30, 175, 95, 255 } : SDL_Color{ 185, 55, 55, 255 };
+                DrawRect(renderer, 1680, ry + 9, 140, 36, badge);
+                DrawText(renderer, fontSmall, installedMods[i].enabled ? "ACTIVE" : "DISABLED", 1705, ry + 15, { 255, 255, 255, 255 });
             }
         }
 
-        SDL_Color bgColor{ 16, 22, 38, 255 };
-        SDL_Color headerColor{ 24, 34, 58, 255 };
-        SDL_Color accentColor{ 0, 190, 255, 255 };
-        SDL_Color cardColor{ 30, 42, 70, 255 };
-        SDL_Color textColor{ 235, 242, 255, 255 };
-
-        SDL_SetRenderDrawColor(renderer, bgColor.r, bgColor.g, bgColor.b, bgColor.a);
-        SDL_RenderClear(renderer);
-
-        DrawRect(renderer, 0, 0, 1920, 96, headerColor, true);
-        DrawRect(renderer, 40 + (activeTab * 260), 22, 220, 52, accentColor, true);
-        DrawText(renderer, fontTitle, "F-501 MOD HUB", 60, 34, textColor);
-
-        DrawRect(renderer, 40, 130, 880, 860, cardColor, true);
-        DrawRect(renderer, 960, 130, 920, 860, cardColor, true);
-
-        for (size_t i = 0; i < incomingMods.size() && i < 12; ++i) {
-            int rowY = 170 + static_cast<int>(i) * 60;
-            bool isSelected = (static_cast<int>(i) == selectedModIdx);
-            DrawRect(renderer, 60, rowY, 840, 48, isSelected ? accentColor : headerColor, isSelected);
-            DrawText(renderer, fontBody, incomingMods[i].name, 76, rowY + 12, textColor);
-        }
-
-        for (size_t i = 0; i < installedMods.size() && i < 12; ++i) {
-            int rowY = 170 + static_cast<int>(i) * 60;
-            DrawRect(renderer, 980, rowY, 880, 48, headerColor, true);
-            DrawText(renderer, fontSmall, GetInstalledModLabel(installedMods[i]), 996, rowY + 14, textColor);
-        }
-
-        if (!statusMessage.empty()) {
-            DrawRect(renderer, 40, 1005, 1840, 46, headerColor, true);
-            DrawText(renderer, fontBody, statusMessage, 60, 1015, textColor);
-        }
+        DrawRect(renderer, 0, 985, 1920, 95, { 20, 26, 42, 255 });
+        DrawText(renderer, fontBody, statusBanner, 60, 1015, { 255, 230, 120, 255 });
 
         SDL_RenderPresent(renderer);
+        static bool firstFrameLogged = false;
+        if (!firstFrameLogged) { Log("first frame presented"); firstFrameLogged = true; }
         SDL_Delay(16);
     }
 
-    (void)fontTitle;
-    (void)fontBody;
-    (void)fontSmall;
-
-    if (controller) {
-        SDL_GameControllerClose(controller);
-    }
-    if (renderer) {
-        SDL_DestroyRenderer(renderer);
-    }
-    if (window) {
-        SDL_DestroyWindow(window);
-    }
+    if (fontAtlas) SDL_DestroyTexture(fontAtlas);
+    if (controller) SDL_GameControllerClose(controller);
+    SDL_DestroyRenderer(renderer);
+    SDL_DestroyWindow(window);
     SDL_Quit();
     return 0;
 }
