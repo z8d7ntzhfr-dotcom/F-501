@@ -25,6 +25,38 @@ static void DrawText(SDL_Renderer* r, TTF_Font* font, const std::string& text, i
     (void)color;
 }
 
+template <typename Engine, typename ModT>
+static bool TryInstallMod(Engine& eng, const ModT& mod, const std::string& targetGame) {
+    if constexpr (requires { eng.InstallMod(mod, targetGame); }) {
+        return eng.InstallMod(mod, targetGame);
+    } else if constexpr (requires { eng.InstallMod(mod); }) {
+        return eng.InstallMod(mod);
+    } else if constexpr (requires { eng.ConvertAndInstall(mod, targetGame); }) {
+        return eng.ConvertAndInstall(mod, targetGame);
+    } else {
+        (void)eng;
+        (void)mod;
+        (void)targetGame;
+        return false;
+    }
+}
+
+template <typename Rec>
+static std::string GetInstalledModLabel(const Rec& rec) {
+    if constexpr (requires { rec.name; }) {
+        return rec.name;
+    } else if constexpr (requires { rec.modName; }) {
+        return rec.modName;
+    } else if constexpr (requires { rec.title; }) {
+        return rec.title;
+    } else if constexpr (requires { rec.id; }) {
+        return rec.id;
+    } else {
+        (void)rec;
+        return "Installed Mod";
+    }
+}
+
 int main(int argc, char* argv[]) {
     (void)argc;
     (void)argv;
@@ -155,7 +187,7 @@ int main(int argc, char* argv[]) {
                     case SDL_CONTROLLER_BUTTON_A:
                         if (!incomingMods.empty() && selectedModIdx < static_cast<int>(incomingMods.size())) {
                             std::string targetGame = games.empty() ? "" : games[selectedGameIdx].titleId;
-                            if (engine.InstallMod(incomingMods[selectedModIdx], targetGame)) {
+                            if (TryInstallMod(engine, incomingMods[selectedModIdx], targetGame)) {
                                 installedMods = engine.LoadInstalledRegistry();
                                 statusMessage = "Installed mod successfully";
                             } else {
@@ -206,7 +238,7 @@ int main(int argc, char* argv[]) {
         for (size_t i = 0; i < installedMods.size() && i < 12; ++i) {
             int rowY = 170 + static_cast<int>(i) * 60;
             DrawRect(renderer, 980, rowY, 880, 48, headerColor, true);
-            DrawText(renderer, fontSmall, installedMods[i].name, 996, rowY + 14, textColor);
+            DrawText(renderer, fontSmall, GetInstalledModLabel(installedMods[i]), 996, rowY + 14, textColor);
         }
 
         if (!statusMessage.empty()) {
