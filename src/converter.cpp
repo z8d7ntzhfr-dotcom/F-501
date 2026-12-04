@@ -540,55 +540,75 @@ void ModConverterEngine::SaveRegistry(const std::vector<InstalledModRecord>& rec
 }
 
 bool ModConverterEngine::ToggleModState(InstalledModRecord& record, std::string& outLog) {
-    std::error_code ec;
-    fs::path activeMirror = fs::path("/data/F-501/active_mods") / record.targetTitleId / record.modName;
-    fs::path disabledDir  = fs::path(m_disabledRoot) / record.targetTitleId / record.modName;
-    fs::path liveDir(record.installedPath);
+    try {
+        std::error_code ec;
+        if (record.modName.empty() || record.targetTitleId.empty() || record.installedPath.empty()) {
+            outLog = "Invalid mod record.";
+            return false;
+        }
 
-    if (record.enabled) {
-        if (fs::exists(activeMirror)) {
-            fs::create_directories(disabledDir, ec);
-            for (const auto& entry : fs::recursive_directory_iterator(activeMirror)) {
-                if (!entry.is_regular_file()) continue;
-                fs::path rel = fs::relative(entry.path(), activeMirror);
-                fs::path liveFile = liveDir / rel;
-                fs::path disFile  = disabledDir / rel;
-                fs::path bakFile  = fs::path(record.backupPath) / rel;
+        fs::path activeMirror = fs::path("/data/F-501/active_mods") / record.targetTitleId / record.modName;
+        fs::path disabledDir  = fs::path(m_disabledRoot) / record.targetTitleId / record.modName;
+        fs::path liveDir(record.installedPath);
 
-                if (fs::exists(liveFile)) {
-                    fs::create_directories(disFile.parent_path(), ec);
-                    fs::rename(liveFile, disFile, ec);
+        if (record.enabled) {
+            if (fs::exists(activeMirror, ec) && fs::is_directory(activeMirror, ec)) {
+                fs::create_directories(disabledDir, ec);
+                for (fs::recursive_directory_iterator it(activeMirror, ec), end; it != end; it.increment(ec)) {
+                    if (ec) { ec.clear(); continue; }
+                    if (!it->is_regular_file(ec)) continue;
+
+                    fs::path rel = fs::relative(it->path(), activeMirror, ec);
+                    if (ec || rel.empty()) { ec.clear(); continue; }
+
+                    fs::path liveFile = liveDir / rel;
+                    fs::path disFile  = disabledDir / rel;
+                    fs::path bakFile  = fs::path(record.backupPath) / rel;
+
+                    if (fs::exists(liveFile, ec)) {
+                        fs::create_directories(disFile.parent_path(), ec);
+                        fs::copy_file(liveFile, disFile, fs::copy_options::overwrite_existing, ec);
+                        fs::remove(liveFile, ec);
+                    }
+                    if (!record.backupPath.empty() && fs::exists(bakFile, ec)) {
+                        fs::create_directories(liveFile.parent_path(), ec);
+                        fs::copy_file(bakFile, liveFile, fs::copy_options::overwrite_existing, ec);
+                    }
                 }
-                if (fs::exists(bakFile)) {
+            }
+            record.enabled = false;
+            outLog = "Disabled mod: " + record.modName;
+        } else {
+            if (fs::exists(disabledDir, ec) && fs::is_directory(disabledDir, ec)) {
+                for (fs::recursive_directory_iterator it(disabledDir, ec), end; it != end; it.increment(ec)) {
+                    if (ec) { ec.clear(); continue; }
+                    if (!it->is_regular_file(ec)) continue;
+
+                    fs::path rel = fs::relative(it->path(), disabledDir, ec);
+                    if (ec || rel.empty()) { ec.clear(); continue; }
+
+                    fs::path liveFile = liveDir / rel;
                     fs::create_directories(liveFile.parent_path(), ec);
-                    fs::copy_file(bakFile, liveFile, fs::copy_options::overwrite_existing, ec);
+                    fs::copy_file(it->path(), liveFile, fs::copy_options::overwrite_existing, ec);
                 }
+                fs::remove_all(disabledDir, ec);
             }
+            record.enabled = true;
+            outLog = "Enabled mod: " + record.modName;
         }
-        record.enabled = false;
-        outLog = "Disabled mod: " + record.modName;
-    } else {
-        if (fs::exists(disabledDir)) {
-            for (const auto& entry : fs::recursive_directory_iterator(disabledDir)) {
-                if (!entry.is_regular_file()) continue;
-                fs::path rel = fs::relative(entry.path(), disabledDir);
-                fs::path liveFile = liveDir / rel;
-                fs::create_directories(liveFile.parent_path(), ec);
-                fs::rename(entry.path(), liveFile, ec);
-            }
-        }
-        record.enabled = true;
-        outLog = "Enabled mod: " + record.modName;
-    }
 
-    auto all = LoadInstalledRegistry();
-    for (auto& item : all) {
-        if (item.modName == record.modName && item.targetTitleId == record.targetTitleId) {
-            item.enabled = record.enabled;
+        auto all = LoadInstalledRegistry();
+        for (auto& item : all) {
+            if (item.modName == record.modName && item.targetTitleId == record.targetTitleId) {
+                item.enabled = record.enabled;
+            }
         }
+        SaveRegistry(all);
+        return true;
+    } catch (...) {
+        outLog = "Toggle error prevented (safe fallback).";
+        return false;
     }
-    SaveRegistry(all);
-    return true;
 }
 
 bool ModConverterEngine::UninstallMod(const InstalledModRecord& record, std::string& outLog) {
