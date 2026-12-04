@@ -46,30 +46,7 @@ jobs:
         run: |
           mkdir -p pkg/sce_sys pkg/assets pkg/presets
           cp /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf pkg/assets/font.ttf
-          python3 - <<'PY'
-          import os
-          from PIL import Image, ImageDraw
-
-          candidates = [
-              "assets/messi_icon.png",
-              "pkg/assets/messi_icon.png",
-              "pkg/sce_sys/messi_icon.png",
-              "icon0_custom.png"
-          ]
-          src_img = next((p for p in candidates if os.path.exists(p)), None)
-
-          if src_img:
-              img = Image.open(src_img).convert("RGB").resize((512, 512), Image.Resampling.LANCZOS)
-              img.save("pkg/sce_sys/icon0.png", "PNG")
-              print("Using custom icon from:", src_img)
-          else:
-              img = Image.new("RGB", (512, 512), (16, 22, 38))
-              d = ImageDraw.Draw(img)
-              d.rectangle([32, 32, 480, 480], outline=(0, 190, 255), width=10)
-              d.rectangle([90, 90, 422, 422], outline=(0, 230, 150), width=4)
-              img.save("pkg/sce_sys/icon0.png", "PNG")
-              print("Custom icon not found, generated fallback icon0.png")
-          PY
+          python3 -c "from PIL import Image, ImageDraw; img = Image.new('RGB', (512, 512), (16, 22, 38)); d = ImageDraw.Draw(img); d.rectangle([32, 32, 480, 480], outline=(0, 190, 255), width=10); d.rectangle([90, 90, 422, 422], outline=(0, 230, 150), width=4); img.save('pkg/sce_sys/icon0.png')"
 
       - name: Generate font header
         run: |
@@ -77,35 +54,28 @@ jobs:
           python3 - <<'PY'
           from PIL import Image, ImageDraw, ImageFont
           import math
-
           FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-          SIZE, FIRST, COLS = 32, 32, 19
-          chars = [chr(c) for c in range(32, 127)] + [chr(c) for c in range(0x0600, 0x0700)]
-          COUNT = len(chars)
-
+          SIZE, FIRST, COUNT, COLS = 32, 32, 95, 19
           f = ImageFont.truetype(FONT, SIZE)
           asc, desc = f.getmetrics()
-          adv = [max(1, int(math.ceil(f.getlength(ch)))) for ch in chars]
+          adv = [int(math.ceil(f.getlength(chr(FIRST + i)))) for i in range(COUNT)]
           cw, ch = max(adv) + 4, asc + desc + 2
           rows = (COUNT + COLS - 1) // COLS
           img = Image.new("L", (COLS * cw, rows * ch), 0)
           d = ImageDraw.Draw(img)
-          for i, ch in enumerate(chars):
-              d.text(((i % COLS) * cw + 2, (i // COLS) * ch + 1), ch, font=f, fill=255)
-
+          for i in range(COUNT):
+              d.text(((i % COLS) * cw + 2, (i // COLS) * ch + 1), chr(FIRST + i), font=f, fill=255)
           data = list(img.tobytes())
-          out = [
-              "#pragma once",
-              "static const int FA_SIZE=%d, FA_FIRST=%d, FA_COUNT=%d, FA_COLS=%d;" % (SIZE, FIRST, COUNT, COLS),
-              "static const int FA_CELL_W=%d, FA_CELL_H=%d, FA_W=%d, FA_H=%d;" % (cw, ch, COLS * cw, rows * ch),
-              "static const unsigned char FA_ADV[FA_COUNT]={" + ",".join(map(str, adv)) + "};",
-              "static const unsigned char FA_DATA[FA_W*FA_H]={"
-          ]
+          out = ["#pragma once",
+                 "static const int FA_SIZE=%d, FA_FIRST=%d, FA_COUNT=%d, FA_COLS=%d;" % (SIZE, FIRST, COUNT, COLS),
+                 "static const int FA_CELL_W=%d, FA_CELL_H=%d, FA_W=%d, FA_H=%d;" % (cw, ch, COLS * cw, rows * ch),
+                 "static const unsigned char FA_ADV[FA_COUNT]={" + ",".join(map(str, adv)) + "};",
+                 "static const unsigned char FA_DATA[FA_W*FA_H]={"]
           for i in range(0, len(data), 40):
               out.append(",".join(map(str, data[i:i+40])) + ",")
           out.append("};")
           open("src/font_atlas.h", "w").write("\n".join(out) + "\n")
-          print("font_atlas.h generated", cw, ch, len(data), "count:", COUNT)
+          print("font_atlas.h generated", cw, ch, len(data))
           PY
 
       - name: Compile eboot.bin
@@ -128,5 +98,3 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: F-501-FHUB00205-2.0.5
-          path: pkg/*.pkg
-          if-no-files-found: error
