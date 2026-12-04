@@ -11,13 +11,6 @@
 
 namespace fs = std::filesystem;
 
-namespace {
-    // Helper for bilingual display labels (English + Arabic)
-    inline std::string Bi(const std::string& en, const std::string& ar) {
-        return en + " | " + ar;
-    }
-}
-
 ModConverterEngine::ModConverterEngine() {
     std::error_code ec;
     fs::create_directories(m_workspaceRoot, ec);
@@ -41,164 +34,113 @@ void ModConverterEngine::InitBuiltInPresets() {
 
     // --- 1. Grand Theft Auto V (CUSA00419 / CUSA00411) ---
     m_allPresets.push_back({
-        "gta_orbx",
-        Bi("Orbx Mod Menu (PS4 Ready)", "قائمة اوربكس جاهزة للـ PS4"),
-        "CUSA00419",
-        Bi("GTA V", "قراند 5"),
+        "gta_orbx", "Orbx Mod Menu (PS4 Ready)", "CUSA00419", "GTA V",
         "v1.38 - 1.56", "gta_orbx_ps4.bin", "plugins",
-        Bi("Full GTA V internal menu: vehicles, weapons, teleport, recovery", "قائمة قراند 5 الكاملة: سيارات، اسلحة، انتقال، تهكير وتلفيل"),
+        "Full GTA V internal menu: vehicles, weapons, teleport, recovery",
         checkFile("gta_orbx_ps4.bin")
     });
     m_allPresets.push_back({
-        "gta_velora",
-        Bi("Velora Menu + Arabic Support", "قائمة فيلورا + دعم العربية"),
-        "CUSA00419",
-        Bi("GTA V", "قراند 5"),
+        "gta_velora", "Velora Menu + Arabic Support", "CUSA00419", "GTA V",
         "v1.46 - 1.56", "gta_velora_ps4.bin", "plugins",
-        Bi("Lightweight GTA V mod menu with custom spawner & protections", "قائمة خفيفة لقراند 5 مع سبونر مخصص وحماية"),
+        "Lightweight GTA V mod menu with custom spawner & protections",
         checkFile("gta_velora_ps4.bin")
     });
     m_allPresets.push_back({
-        "gta_oxagon",
-        Bi("Oxagon Mod Menu", "قائمة اوكساغون"),
-        "CUSA00419",
-        Bi("GTA V", "قراند 5"),
+        "gta_oxagon", "Oxagon Mod Menu", "CUSA00419", "GTA V",
         "v1.38 - 1.53", "gta_oxagon_ps4.bin", "plugins",
-        Bi("Classic PS4 GTA V menu (R1 + Square to open in-game)", "قائمة كلاسيكية لقراند 5 (تفتح داخل اللعبة بـ R1 + مربع)"),
+        "Classic PS4 GTA V menu (R1 + Square to open in-game)",
         checkFile("gta_oxagon_ps4.bin")
     });
     m_allPresets.push_back({
-        "gta_arabic_loc",
-        Bi("GTA V Full Arabic Localization Pack", "تعريب قراند 5 الكامل"),
-        "CUSA00419",
-        Bi("GTA V", "قراند 5"),
+        "gta_arabic_loc", "GTA V Full Arabic Localization Pack", "CUSA00419", "GTA V",
         "All Updates", "gta_arabic_update.rpf", "update",
-        Bi("Complete Arabic subtitles, menus & UI translation for PS4", "ترجمة كاملة للقوائم والترجمة العربية على PS4"),
+        "Complete Arabic subtitles, menus & UI translation for PS4",
         checkFile("gta_arabic_update.rpf")
     });
     m_allPresets.push_back({
-        "gta_realcars",
-        Bi("GTA V Custom Supercars & Handling Pack", "حزمة سيارات معدلة ودرفت لقراند 5"),
-        "CUSA00419",
-        Bi("GTA V", "قراند 5"),
+        "gta_realcars", "GTA V Custom Supercars & Handling Pack", "CUSA00419", "GTA V",
         "v1.50+", "gta_supercars_dlc.rpf", "mods/update/x64/dlcpacks/f501cars",
-        Bi("Pre-converted PS4 RPF pack with tuned drift & turbo handling", "حزمة سيارات RPF جاهزة للـ PS4 مع وزن درفت وتيربو"),
+        "Pre-converted PS4 RPF pack with tuned drift & turbo handling",
         checkFile("gta_supercars_dlc.rpf")
     });
 
     // --- 2. Resident Evil Series ---
     m_allPresets.push_back({
-        "re4r_wesker_unlocker",
-        Bi("RE4 Remake Wesker, Mercenaries & All Weapons Unlocker", "ريزدنت ايفل 4 ريميك: فتح ويسكر والمرتزقة وكل الاسلحة"),
-        "CUSA33388",
-        Bi("Resident Evil", "ريزدنت ايفل"),
+        "re4r_wesker_unlocker", "RE4 Remake Wesker, Mercenaries & All Weapons Unlocker", "CUSA33388", "Resident Evil",
         "RE4 Remake", "re4r_unlock_ps4.pak", "natives/PS4",
-        Bi("Unlocks Albert Wesker in Mercenaries, bonus weapons, outfits & infinite ammo", "يفتح البرت ويسكر في المرتزقة والاسلحة والملابس والذخيرة اللانهائية"),
+        "Unlocks Albert Wesker in Mercenaries, bonus weapons, outfits & infinite ammo",
         checkFile("re4r_unlock_ps4.pak")
     });
     m_allPresets.push_back({
-        "re4r_custom_textures",
-        Bi("RE4 Remake HD Texture & Leon/Ada Swap Pack", "ريزدنت ايفل 4 ريميك: خامات عالية وتبديل ليون/ايدا"),
-        "CUSA33388",
-        Bi("Resident Evil", "ريزدنت ايفل"),
+        "re4r_custom_textures", "RE4 Remake HD Texture & Leon/Ada Swap Pack", "CUSA33388", "Resident Evil",
         "RE4 Remake", "re4r_swap_ps4.pak", "natives/PS4",
-        Bi("Character model swaps and custom lighting/texture overrides for PS4", "تبديل شخصيات وتحسين خامات واضاءة للـ PS4"),
+        "Character model swaps and custom lighting/texture overrides for PS4",
         checkFile("re4r_swap_ps4.pak")
     });
     m_allPresets.push_back({
-        "re4_classic_hd",
-        Bi("RE4 Classic (2014 UHD) Mod & Weapon Pack", "ريزدنت ايفل 4 الكلاسيكية: مود واسلحة وذخيرة لانهائية"),
-        "CUSA04885",
-        Bi("Resident Evil", "ريزدنت ايفل"),
+        "re4_classic_hd", "RE4 Classic (2014 UHD) Mod & Weapon Pack", "CUSA04885", "Resident Evil",
         "RE4 Classic", "re4_classic_ps4.bin", "plugins",
-        Bi("Infinite ammo, instant knife/gun stats & custom merchant items for RE4", "ذخيرة لانهائية وتطوير فوري للسكين والاسلحة وعناصر التاجر"),
+        "Infinite ammo, instant knife/gun stats & custom merchant items for RE4",
         checkFile("re4_classic_ps4.bin")
     });
     m_allPresets.push_back({
-        "re2_re3_trainer",
-        Bi("RE2 / RE3 Remake Infinite Ammo & Mr. X / Nemesis Mod", "ريزدنت ايفل 2 و 3 ريميك: ذخيرة لانهائية ومود مستر اكس/نمسيس"),
-        "CUSA14939",
-        Bi("Resident Evil", "ريزدنت ايفل"),
+        "re2_re3_trainer", "RE2 / RE3 Remake Infinite Ammo & Mr. X / Nemesis Mod", "CUSA14939", "Resident Evil",
         "RE2 & RE3", "re23_trainer_ps4.pak", "natives/PS4",
-        Bi("Infinite ammo/durability, S+ rank helper & character swaps for RE2/RE3", "ذخيرة ومتانة لانهائية ومساعدة رتبة S+ وتبديل شخصيات"),
+        "Infinite ammo/durability, S+ rank helper & character swaps for RE2/RE3",
         checkFile("re23_trainer_ps4.pak")
     });
     m_allPresets.push_back({
-        "re7_village_mod",
-        Bi("RE7 / RE8 Village Unlock All & FOV Mod", "ريزدنت ايفل 7 و فيليج: فتح الكل وتعديل زاوية الرؤية FOV"),
-        "CUSA03962",
-        Bi("Resident Evil", "ريزدنت ايفل"),
+        "re7_village_mod", "RE7 / RE8 Village Unlock All & FOV Mod", "CUSA03962", "Resident Evil",
         "RE7 & Village", "re78_mod_ps4.pak", "natives/PS4",
-        Bi("Unlocks bonus weapons, infinite ammo & camera tweaks for RE7 / Village", "فتح الاسلحة الاضافية والذخيرة اللانهائية وتعديل الكاميرا"),
+        "Unlocks bonus weapons, infinite ammo & camera tweaks for RE7 / Village",
         checkFile("re78_mod_ps4.pak")
     });
 
     // --- 3. ARK: Survival Evolved ---
     m_allPresets.push_back({
-        "ark_dino_spawner",
-        Bi("ARK Dino Spawner & Custom Levels Mod", "ارك: استدعاء الديناصورات ولفلات مخصصة"),
-        "CUSA06676",
-        Bi("ARK: Survival Evolved", "ارك: سرفايفل ايفولفد"),
+        "ark_dino_spawner", "ARK Dino Spawner & Custom Levels Mod", "CUSA06676", "ARK: Survival Evolved",
         "PS4 All Maps", "ark_dino_spawner_ps4.pak", "Content/Paks/~mods",
-        Bi("Spawn high-level Rex, Wyvern, Reaper & Tek dinos with custom stats", "استدعاء ريكس ووايفرن وريبر وتيك بلفلات عالية وخصائص معدلة"),
+        "Spawn high-level Rex, Wyvern, Reaper & Tek dinos with custom stats",
         checkFile("ark_dino_spawner_ps4.pak")
     });
     m_allPresets.push_back({
-        "ark_stack_rates",
-        Bi("ARK High Stack, Fast Tame & Weight Boost Pack", "ارك: رفع الستاك وسرعة الترويض والوزن"),
-        "CUSA06676",
-        Bi("ARK: Survival Evolved", "ارك: سرفايفل ايفولفد"),
+        "ark_stack_rates", "ARK High Stack, Fast Tame & Weight Boost Pack", "CUSA06676", "ARK: Survival Evolved",
         "PS4 All Maps", "ark_rates_stack_ps4.pak", "Content/Paks/~mods",
-        Bi("Increases resource stacks, taming speed, XP & player/dino weight limits", "رفع ستاك الموارد وسرعة الترويض والخبرة وزيادة الوزن"),
+        "Increases resource stacks, taming speed, XP & player/dino weight limits",
         checkFile("ark_rates_stack_ps4.pak")
     });
     m_allPresets.push_back({
-        "ark_admin_menu",
-        Bi("ARK Creative / Admin Console & God Mode Menu", "ارك: قائمة الادمن والكرييتف وقود مود"),
-        "CUSA06676",
-        Bi("ARK: Survival Evolved", "ارك: سرفايفل ايفولفد"),
+        "ark_admin_menu", "ARK Creative / Admin Console & God Mode Menu", "CUSA06676", "ARK: Survival Evolved",
         "PS4 All Maps", "ark_admin_menu_ps4.bin", "plugins",
-        Bi("Quick creative mode, god mode, fly, instant structure & engram unlocks", "وضع الكرييتف والقود مود والطيران والبناء الفوري وفتح المخططات"),
+        "Quick creative mode, god mode, fly, instant structure & engram unlocks",
         checkFile("ark_admin_menu_ps4.bin")
     });
     m_allPresets.push_back({
-        "ark_fps_boost",
-        Bi("ARK PS4 FPS & Lighting Optimization Patch", "ارك: تحسين الفريمات والاضاءة على PS4"),
-        "CUSA06676",
-        Bi("ARK: Survival Evolved", "ارك: سرفايفل ايفولفد"),
+        "ark_fps_boost", "ARK PS4 FPS & Lighting Optimization Patch", "CUSA06676", "ARK: Survival Evolved",
         "PS4 Pro / Base", "ark_fps_boost_ps4.pak", "Content/Paks/~mods",
-        Bi("Reduces heavy fog/bloom and improves framerate stability on PS4", "تقليل الضباب والوهج وتحسين ثبات الفريمات على PS4"),
+        "Reduces heavy fog/bloom and improves framerate stability on PS4",
         checkFile("ark_fps_boost_ps4.pak")
     });
 
     // --- 4. Red Dead Redemption 2 ---
     m_allPresets.push_back({
-        "rdr2_havoc",
-        Bi("RDR2 Havoc / Oysters Mod Menu", "ريد ديد 2: قائمة مود هافوك / اويسترز"),
-        "CUSA03041",
-        Bi("Red Dead Redemption 2", "ريد ديد ريدمبشن 2"),
+        "rdr2_havoc", "RDR2 Havoc / Oysters Mod Menu", "CUSA03041", "Red Dead Redemption 2",
         "v1.00 - 1.29", "rdr2_menu_ps4.bin", "plugins",
-        Bi("Spawn horses, outfits, weapons, weather & teleport in RDR2", "استدعاء الخيول والملابس والاسلحة وتغيير الطقس والانتقال"),
+        "Spawn horses, outfits, weapons, weather & teleport in RDR2",
         checkFile("rdr2_menu_ps4.bin")
     });
 
     // --- 5. Universal PS4 Plugins ---
     m_allPresets.push_back({
-        "univ_60fps",
-        Bi("Universal 60FPS & Resolution Unlock Patch", "باتش 60 فريم وفتح الدقة لمعظم العاب PS4"),
-        "ALL",
-        Bi("Universal PS4 Mods", "مودات شاملة للـ PS4"),
+        "univ_60fps", "Universal 60FPS & Resolution Unlock Patch", "ALL", "Universal PS4 Mods",
         "All Games", "ps4_60fps_unlocker.prx", "plugins",
-        Bi("Unlocks framerate caps and dynamic resolution across PS4 titles", "فتح حد الفريمات وتحسين الدقة في العاب PS4"),
+        "Unlocks framerate caps and dynamic resolution across PS4 titles",
         checkFile("ps4_60fps_unlocker.prx")
     });
     m_allPresets.push_back({
-        "univ_debug",
-        Bi("GoldHEN Cheat & Trainer Engine Overlay", "قائمة غش وتدريب قولد هين داخل اللعبة"),
-        "ALL",
-        Bi("Universal PS4 Mods", "مودات شاملة للـ PS4"),
+        "univ_debug", "GoldHEN Cheat & Trainer Engine Overlay", "ALL", "Universal PS4 Mods",
         "All Games", "goldhen_trainer_overlay.prx", "plugins",
-        Bi("In-game quick cheat & memory toggle overlay (Share/Options combo)", "قائمة تفعيل سريعة للغش والتعديلات داخل اللعبة"),
+        "In-game quick cheat & memory toggle overlay (Share/Options combo)",
         checkFile("goldhen_trainer_overlay.prx")
     });
 }
@@ -288,7 +230,7 @@ bool ModConverterEngine::InstallPresetMod(const PresetMod& preset, const std::st
     if (srcFile.empty()) {
         std::ofstream gen(customFile, std::ios::binary | std::ios::trunc);
         if (!gen.is_open()) {
-            outLog = Bi("Failed to prepare payload: ", "فشل تجهيز ملف المود: ") + preset.fileName;
+            outLog = "Failed to prepare payload: " + preset.fileName;
             return false;
         }
         gen << "# F-501 Ready Preset Payload\n";
@@ -352,19 +294,19 @@ bool ModConverterEngine::InstallPresetMod(const PresetMod& preset, const std::st
     records.push_back(rec);
     SaveRegistry(records);
 
-    outLog = Bi("Prepared & Installed: ", "تم التجهيز والتثبيت: ") + preset.name + " -> " + effectiveId;
+    outLog = "Prepared & Installed: " + preset.name + " -> " + effectiveId;
     return true;
 }
 
 std::string ModConverterEngine::EngineTypeToString(ModEngineType type) {
     switch (type) {
-        case ModEngineType::UNREAL_ENGINE:  return Bi("Unreal Engine (.pak/.ucas)", "محرك انريل (.pak/.ucas)");
-        case ModEngineType::ROCKSTAR_RAGE:  return Bi("Rockstar RAGE (.rpf/.ymt)", "محرك روكستار (.rpf/.ymt)");
-        case ModEngineType::CAPCOM_RE:      return Bi("Capcom RE/MT (.pak/.arc)", "محرك كابكوم (.pak/.arc)");
-        case ModEngineType::UNITY_ENGINE:   return Bi("Unity (.assets/.bundle)", "محرك يونيتي (.assets/.bundle)");
-        case ModEngineType::GENERIC_OVERRIDE: return Bi("Universal Override / Plugin", "تعديل عام / بلوقن");
+        case ModEngineType::UNREAL_ENGINE:  return "Unreal Engine (.pak/.ucas)";
+        case ModEngineType::ROCKSTAR_RAGE:  return "Rockstar RAGE (.rpf/.ymt)";
+        case ModEngineType::CAPCOM_RE:      return "Capcom RE/MT (.pak/.arc)";
+        case ModEngineType::UNITY_ENGINE:   return "Unity (.assets/.bundle)";
+        case ModEngineType::GENERIC_OVERRIDE: return "Universal Override / Plugin";
     }
-    return Bi("Unknown", "غير معروف");
+    return "Unknown";
 }
 
 ModEngineType ModConverterEngine::DetectModType(const fs::path& modPath) {
@@ -410,12 +352,12 @@ std::vector<InstalledGame> ModConverterEngine::ScanInstalledGames() {
                 g.titleId = id;
                 g.installPath = entry.path().string();
 
-                if (id == "CUSA00419" || id == "CUSA00411") g.displayName = id + " - " + Bi("Grand Theft Auto V", "قراند 5");
-                else if (id == "CUSA03041" || id == "CUSA08519") g.displayName = id + " - " + Bi("Red Dead Redemption 2", "ريد ديد 2");
-                else if (id == "CUSA14939" || id == "CUSA14168") g.displayName = id + " - " + Bi("Resident Evil 2 / 3", "ريزدنت ايفل 2 / 3");
-                else if (id == "CUSA33388" || id == "CUSA33387") g.displayName = id + " - " + Bi("Resident Evil 4 Remake", "ريزدنت ايفل 4 ريميك");
-                else if (id == "CUSA06676" || id == "CUSA06782") g.displayName = id + " - " + Bi("ARK: Survival Evolved", "ارك سرفايفل");
-                else g.displayName = id + " " + Bi("(PS4 Game)", "(لعبة PS4)");
+                if (id == "CUSA00419" || id == "CUSA00411") g.displayName = id + " - Grand Theft Auto V";
+                else if (id == "CUSA03041" || id == "CUSA08519") g.displayName = id + " - Red Dead Redemption 2";
+                else if (id == "CUSA14939" || id == "CUSA14168") g.displayName = id + " - Resident Evil 2 / 3";
+                else if (id == "CUSA33388" || id == "CUSA33387") g.displayName = id + " - Resident Evil 4 Remake";
+                else if (id == "CUSA06676" || id == "CUSA06782") g.displayName = id + " - ARK: Survival Evolved";
+                else g.displayName = id + " (PS4 Game)";
 
                 games.push_back(g);
             }
@@ -548,7 +490,7 @@ bool ModConverterEngine::ConvertAndInstall(const ModPackage& mod, const Installe
     }
 
     if (convertedCount == 0) {
-        outLog = Bi("Failed: No valid mod files converted.", "فشل: لم يتم تحويل اي ملفات مود صالحة.");
+        outLog = "Failed: No valid mod files converted.";
         return false;
     }
 
@@ -562,8 +504,7 @@ bool ModConverterEngine::ConvertAndInstall(const ModPackage& mod, const Installe
     records.push_back(rec);
     SaveRegistry(records);
 
-    outLog = Bi("Converted ", "تم تحويل ") + std::to_string(convertedCount) +
-             Bi(" PC file(s) -> PS4 (", " ملف(ات) من PC الى PS4 (") + targetGame.titleId + ")";
+    outLog = "Converted " + std::to_string(convertedCount) + " PC file(s) -> PS4 (" + targetGame.titleId + ")";
     return true;
 }
 
@@ -602,7 +543,7 @@ bool ModConverterEngine::ToggleModState(InstalledModRecord& record, std::string&
     try {
         std::error_code ec;
         if (record.modName.empty() || record.targetTitleId.empty() || record.installedPath.empty()) {
-            outLog = Bi("Invalid mod record.", "سجل المود غير صالح.");
+            outLog = "Invalid mod record.";
             return false;
         }
 
@@ -636,7 +577,7 @@ bool ModConverterEngine::ToggleModState(InstalledModRecord& record, std::string&
                 }
             }
             record.enabled = false;
-            outLog = Bi("Disabled mod: ", "تم تعطيل المود: ") + record.modName;
+            outLog = "Disabled mod: " + record.modName;
         } else {
             if (fs::exists(disabledDir, ec) && fs::is_directory(disabledDir, ec)) {
                 for (fs::recursive_directory_iterator it(disabledDir, ec), end; it != end; it.increment(ec)) {
@@ -653,7 +594,7 @@ bool ModConverterEngine::ToggleModState(InstalledModRecord& record, std::string&
                 fs::remove_all(disabledDir, ec);
             }
             record.enabled = true;
-            outLog = Bi("Enabled mod: ", "تم تفعيل المود: ") + record.modName;
+            outLog = "Enabled mod: " + record.modName;
         }
 
         auto all = LoadInstalledRegistry();
@@ -665,7 +606,7 @@ bool ModConverterEngine::ToggleModState(InstalledModRecord& record, std::string&
         SaveRegistry(all);
         return true;
     } catch (...) {
-        outLog = Bi("Toggle error prevented (safe fallback).", "تم منع خطأ التبديل بأمان.");
+        outLog = "Toggle error prevented (safe fallback).";
         return false;
     }
 }
@@ -700,6 +641,6 @@ bool ModConverterEngine::UninstallMod(const InstalledModRecord& record, std::str
     }), all.end());
     SaveRegistry(all);
 
-    outLog = Bi("Uninstalled & restored backup: ", "تمت الازالة واستعادة النسخة الاحتياطية: ") + record.modName;
+    outLog = "Uninstalled & restored backup: " + record.modName;
     return true;
 }
